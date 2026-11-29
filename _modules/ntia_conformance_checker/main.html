@@ -99,12 +99,13 @@
             <span class="p">)</span>
         <span class="n">logging</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s2">"SBOM name: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">sbom</span><span class="o">.</span><span class="n">sbom_name</span><span class="p">)</span>
 
-    <span class="n">print_output</span><span class="p">(</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">print_output</span><span class="p">(</span>
         <span class="n">sbom</span><span class="p">,</span>
         <span class="n">output_type</span><span class="o">=</span><span class="n">args</span><span class="o">.</span><span class="n">output</span><span class="p">,</span>
         <span class="n">output_file</span><span class="o">=</span><span class="n">args</span><span class="o">.</span><span class="n">output_file</span><span class="p">,</span>
         <span class="n">verbose</span><span class="o">=</span><span class="n">verbose</span><span class="p">,</span>
-    <span class="p">)</span>
+    <span class="p">):</span>
+        <span class="n">sys</span><span class="o">.</span><span class="n">exit</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span>
 
     <span class="n">sys</span><span class="o">.</span><span class="n">exit</span><span class="p">(</span><span class="mi">0</span> <span class="k">if</span> <span class="n">sbom</span><span class="o">.</span><span class="n">compliant</span> <span class="k">else</span> <span class="mi">1</span><span class="p">)</span>  <span class="c1"># 0 indicates success</span></div>
 

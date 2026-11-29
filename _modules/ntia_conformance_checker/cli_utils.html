@@ -45,6 +45,7 @@
 <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">html</span><span class="w"> </span><span class="kn">import</span> <span class="n">escape</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">importlib.metadata</span><span class="w"> </span><span class="kn">import</span> <span class="n">version</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span><span class="p">,</span> <span class="n">Any</span>
 
@@ -348,7 +349,7 @@
 <a class="viewcode-back" href="../../ntia_conformance_checker.html#ntia_conformance_checker.cli_utils.print_output">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">print_output</span><span class="p">(</span>
     <span class="n">sbom</span><span class="p">:</span> <span class="n">BaseChecker</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">output_type</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">output_file</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="n">verbose</span><span class="p">:</span> <span class="nb">bool</span>
-<span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Print or save the output report.</span>
 
@@ -360,6 +361,9 @@
 <span class="sd">        output_type: The report format, e.g. ``json`` or ``html``.</span>
 <span class="sd">        output_file: The file to save the report to, or None to print it.</span>
 <span class="sd">        verbose: Whether to include more details in a printed report.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        bool: False if the report file could not be written, otherwise True.</span>
 <span class="sd">    """</span>
     <span class="k">match</span> <span class="n">output_type</span><span class="p">:</span>
         <span class="k">case</span> <span class="s2">"print"</span><span class="p">:</span>
@@ -376,6 +380,7 @@
                         <span class="n">outfile</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">canonical</span><span class="p">)</span>
                 <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="n">rfc8785</span><span class="o">.</span><span class="n">CanonicalizationError</span><span class="p">)</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
                     <span class="n">logging</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="s2">"Could not write JSON output file: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">exc</span><span class="p">)</span>
+                    <span class="k">return</span> <span class="kc">False</span>
             <span class="k">else</span><span class="p">:</span>
                 <span class="nb">print</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">result_dict</span><span class="p">,</span> <span class="n">indent</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">sort_keys</span><span class="o">=</span><span class="kc">True</span><span class="p">))</span>
 
@@ -383,7 +388,11 @@
             <span class="n">html_output</span> <span class="o">=</span> <span class="n">sbom</span><span class="o">.</span><span class="n">output_html</span><span class="p">()</span>
             <span class="k">if</span> <span class="n">output_file</span><span class="p">:</span>
                 <span class="k">try</span><span class="p">:</span>
-                    <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">output_file</span><span class="p">,</span> <span class="s2">"w"</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span> <span class="k">as</span> <span class="n">outfile</span><span class="p">:</span>
+                    <span class="c1"># A lone surrogate from the SBOM is not valid UTF-8; write</span>
+                    <span class="c1"># it as a backslash escape instead of failing.</span>
+                    <span class="k">with</span> <span class="nb">open</span><span class="p">(</span>
+                        <span class="n">output_file</span><span class="p">,</span> <span class="s2">"w"</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">,</span> <span class="n">errors</span><span class="o">=</span><span class="s2">"backslashreplace"</span>
+                    <span class="p">)</span> <span class="k">as</span> <span class="n">outfile</span><span class="p">:</span>
                         <span class="c1"># Put a simple HTML wrapper around the HTML report snippet</span>
                         <span class="n">outfile</span><span class="o">.</span><span class="n">write</span><span class="p">(</span>
                             <span class="s2">"&lt;!DOCTYPE html&gt;</span><span class="se">\n</span><span class="s2">"</span>
@@ -395,16 +404,18 @@
                             <span class="s2">"&lt;body&gt;</span><span class="se">\n</span><span class="s2">"</span>
                             <span class="s2">"&lt;h1&gt;SBOM Conformance Report&lt;/h1&gt;</span><span class="se">\n</span><span class="s2">"</span>
                         <span class="p">)</span>
-                        <span class="n">outfile</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="sa">f</span><span class="s2">"&lt;p&gt;Filename: </span><span class="si">{</span><span class="n">sbom</span><span class="o">.</span><span class="n">file</span><span class="si">}</span><span class="s2">&lt;/p&gt;</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
+                        <span class="n">outfile</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="sa">f</span><span class="s2">"&lt;p&gt;Filename: </span><span class="si">{</span><span class="n">escape</span><span class="p">(</span><span class="n">sbom</span><span class="o">.</span><span class="n">file</span><span class="p">)</span><span class="si">}</span><span class="s2">&lt;/p&gt;</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
                         <span class="n">outfile</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">html_output</span><span class="p">)</span>
                         <span class="n">outfile</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">&lt;/body&gt;</span><span class="se">\n</span><span class="s2">&lt;/html&gt;</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
                 <span class="k">except</span> <span class="ne">OSError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
                     <span class="n">logging</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="s2">"Could not write HTML output file: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">exc</span><span class="p">)</span>
+                    <span class="k">return</span> <span class="kc">False</span>
             <span class="k">else</span><span class="p">:</span>
-                <span class="nb">print</span><span class="p">(</span><span class="n">html_output</span><span class="p">)</span></div>
-
+                <span class="nb">print</span><span class="p">(</span><span class="n">html_output</span><span class="p">)</span>
 
     <span class="c1"># "none" (and its alias "quiet") emit no report.</span>
+    <span class="k">return</span> <span class="kc">True</span></div>
+
 </pre></div>
 
           </div>
