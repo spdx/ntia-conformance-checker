@@ -20,11 +20,18 @@ and this project adheres to [Semantic Versioning][semver].
 - `--comply bsi` on SPDX 2 input reports why it fails: BSI TR-03183-2
   v2.1.0 §4 "SBOM formats" requires SPDX 3.0.1 or higher. The format is the
   only requirement listed, and the other checks are skipped ([#502])
-- `--comply bsi` checks that an SPDX 3 document's `specVersion` is 3.0.1 or
-  higher (§4), so an SPDX 3.0.0 document is not compliant. The format is the
-  first row of the BSI table, so the other rows move down by one ([#502])
 
 [#502]: https://github.com/spdx/ntia-conformance-checker/pull/502
+
+## [6.1.1] - 2026-11-27
+
+### Fixed
+
+- Release workflow: the jobs that attach, sign and attest release files could
+  not read the SBOM file name and failed, so 6.1.0 has no release files
+  ([#501])
+
+[#501]: https://github.com/spdx/ntia-conformance-checker/pull/501
 
 ## [6.1.0] - 2026-11-26
 
@@ -546,7 +553,8 @@ Thanks to @goneall, @licquia, and @kestewart for mentoring @linynjosh.
 [keepachangelog]: https://keepachangelog.com/en/1.1.0/
 [semver]: https://semver.org/spec/v2.0.0.html
 
-[Unreleased]: https://github.com/spdx/ntia-conformance-checker/compare/v6.1.0...HEAD
+[Unreleased]: https://github.com/spdx/ntia-conformance-checker/compare/v6.1.1...HEAD
+[6.1.1]: https://github.com/spdx/ntia-conformance-checker/releases/tag/v6.1.1
 [6.1.0]: https://github.com/spdx/ntia-conformance-checker/releases/tag/v6.1.0
 [6.0.0]: https://github.com/spdx/ntia-conformance-checker/releases/tag/v6.0.0
 [5.0.3]: https://github.com/spdx/ntia-conformance-checker/releases/tag/v5.0.3
