@@ -25,8 +25,35 @@ and this project adheres to [Semantic Versioning][semver].
   identifier "used to identify a component, or serve as a look-up key for
   relevant databases"; FSCT 3rd ed. §2.2.2.4 lists CPE, PURL, SWID, UUID,
   SWHID and OmniBOR as examples ([#504])
+- "Dependency relationships provided?" counts `hasOptionalComponent` (SPDX 2
+  `OPTIONAL_COMPONENT_OF`) as a dependency relationship, like `contains`; see
+  Q6 in `FAQ.md` ([#505])
 
+### Fixed
+
+- `--comply bsi` on SPDX 2 input reports why it fails: BSI TR-03183-2
+  v2.1.0 §4 "SBOM formats" requires SPDX 3.0.1 or higher. The format is the
+  only requirement listed, and the other checks are skipped ([#502])
+- The HTML report escapes text from the SBOM and the command line, such as
+  names, IDs, file names and error messages ([#506])
+- A report file that cannot be written (`--output-file`) exits with 2, not
+  0 or 1; `print_output` returns False when that happens ([#506])
+- README lists the exit codes ([#506])
+
+[#502]: https://github.com/spdx/ntia-conformance-checker/pull/502
 [#504]: https://github.com/spdx/ntia-conformance-checker/pull/504
+[#505]: https://github.com/spdx/ntia-conformance-checker/pull/505
+[#506]: https://github.com/spdx/ntia-conformance-checker/pull/506
+
+## [6.1.1] - 2026-11-27
+
+### Fixed
+
+- Release workflow: the jobs that attach, sign and attest release files could
+  not read the SBOM file name and failed, so 6.1.0 has no release files
+  ([#501])
+
+[#501]: https://github.com/spdx/ntia-conformance-checker/pull/501
 
 ## [6.1.0] - 2026-11-26
 
@@ -37,22 +64,6 @@ non-compliant, and `SPDXRef-DOCUMENT DESCRIBES A` alone no longer counts as
 a dependency relationship. Report messages now say "components" and
 "elements"; update any scripts that match the old text. JSON output is
 deterministic. Release files are now signed and attested.
-
-### Fixed
-
-- A relationship to an SPDX 3 individual such as `NoneElement` is no longer
-  reported as pointing to a missing element ([#478])
-- SPDX 2 reverse relationships, such as `BUILD_DEPENDENCY_OF`, no longer leave
-  components floating ([#481])
-- Elements in a declared SPDX 2 `ExternalDocumentRef` or an SPDX 3 `import`
-  are no longer reported as missing ([#482])
-- SPDX 3 datasets linked to a model by `trainedOn` or `testedOn` are no
-  longer reported as floating and skipped by the component checks ([#486])
-- BSI "Dependency Completeness" checks each component (BSI TR-03183-2 v2.1.0
-  clause 5.2.2): it needs a `contains` or `dependsOn` relationship, each with
-  `completeness`; a component without dependencies uses `to` `NoneElement`
-- `validate=False` (`--skip-validation`) now also skips validation for SPDX 3
-  SBOMs, so no validation messages are reported ([#495])
 
 ### Added
 
@@ -104,6 +115,22 @@ deterministic. Release files are now signed and attested.
 - `check_dependency_relationships` from the SBOM adapters and
   `spdx3_utils.has_package_dependency_relationship`; the graph analysis
   decides "Dependency relationships provided?" ([#410])
+
+### Fixed
+
+- A relationship to an SPDX 3 individual such as `NoneElement` is no longer
+  reported as pointing to a missing element ([#478])
+- SPDX 2 reverse relationships, such as `BUILD_DEPENDENCY_OF`, no longer leave
+  components floating ([#481])
+- Elements in a declared SPDX 2 `ExternalDocumentRef` or an SPDX 3 `import`
+  are no longer reported as missing ([#482])
+- SPDX 3 datasets linked to a model by `trainedOn` or `testedOn` are no
+  longer reported as floating and skipped by the component checks ([#486])
+- BSI "Dependency Completeness" checks each component (BSI TR-03183-2 v2.1.0
+  clause 5.2.2): it needs a `contains` or `dependsOn` relationship, each with
+  `completeness`; a component without dependencies uses `to` `NoneElement`
+- `validate=False` (`--skip-validation`) now also skips validation for SPDX 3
+  SBOMs, so no validation messages are reported ([#495])
 
 [#410]: https://github.com/spdx/ntia-conformance-checker/issues/410
 [#478]: https://github.com/spdx/ntia-conformance-checker/pull/478
@@ -548,7 +575,8 @@ Thanks to @goneall, @licquia, and @kestewart for mentoring @linynjosh.
 [keepachangelog]: https://keepachangelog.com/en/1.1.0/
 [semver]: https://semver.org/spec/v2.0.0.html
 
-[Unreleased]: https://github.com/spdx/ntia-conformance-checker/compare/v6.1.0...HEAD
+[Unreleased]: https://github.com/spdx/ntia-conformance-checker/compare/v6.1.1...HEAD
+[6.1.1]: https://github.com/spdx/ntia-conformance-checker/releases/tag/v6.1.1
 [6.1.0]: https://github.com/spdx/ntia-conformance-checker/releases/tag/v6.1.0
 [6.0.0]: https://github.com/spdx/ntia-conformance-checker/releases/tag/v6.0.0
 [5.0.3]: https://github.com/spdx/ntia-conformance-checker/releases/tag/v5.0.3
