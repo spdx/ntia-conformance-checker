@@ -191,10 +191,16 @@
 <span class="c1"># is included in software Y". CISA 2026, which replaces NTIA 2021, agrees</span>
 <span class="c1"># (Data Fields &gt; Component Data &gt; Component Dependency Relationship): "one</span>
 <span class="c1"># component is necessary for the operation of the other", and the element</span>
-<span class="c1"># "reflects that a component includes another component".</span>
+<span class="c1"># "reflects that a component includes another component". FSCT 3rd ed.</span>
+<span class="c1"># §2.2.2.6.2 "Included In" Relationship: "the inclusion of or dependency on a</span>
+<span class="c1"># separate upstream Component". An optional component is still included</span>
+<span class="c1"># (SPDX 3.0.1 Core/Vocabularies/RelationshipType &gt; hasOptionalComponent: "an</span>
+<span class="c1"># optional component of the `from` Element"), though CISA 2026's "necessary</span>
+<span class="c1"># for the operation" fits it less well; hasOptionalDependency counts likewise.</span>
 <span class="n">SPDX3_DEPENDENCY_RELATIONSHIP_TYPES</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
     <span class="p">{</span>
         <span class="s2">"contains"</span><span class="p">,</span>
+        <span class="s2">"hasOptionalComponent"</span><span class="p">,</span>
         <span class="s2">"dependsOn"</span><span class="p">,</span>
         <span class="s2">"hasDynamicLink"</span><span class="p">,</span>
         <span class="s2">"hasStaticLink"</span><span class="p">,</span>
