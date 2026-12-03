@@ -323,8 +323,12 @@
 
         <span class="n">sbom_types</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
 
-        <span class="c1"># Assuming only one rootElement per document</span>
-        <span class="n">root_elem</span> <span class="o">=</span> <span class="n">root_elements</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="c1"># A document may have several roots (SPDX 3.0.1 Core/Properties/</span>
+        <span class="c1"># rootElement has no maximum count); use the SBOM if one is a root.</span>
+        <span class="n">root_elem</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span>
+            <span class="p">(</span><span class="n">r</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">root_elements</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">r</span><span class="p">,</span> <span class="n">spdx3</span><span class="o">.</span><span class="n">software_Sbom</span><span class="p">)),</span>
+            <span class="n">root_elements</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span>
+        <span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">root_elem</span><span class="p">,</span> <span class="n">spdx3</span><span class="o">.</span><span class="n">software_Sbom</span><span class="p">):</span>
             <span class="n">doc_id</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">spdx3_doc</span><span class="p">,</span> <span class="s2">"spdxId"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
             <span class="n">root_elem_id</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">root_elem</span><span class="p">,</span> <span class="s2">"spdxId"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
