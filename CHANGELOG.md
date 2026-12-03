@@ -31,10 +31,18 @@ and this project adheres to [Semantic Versioning][semver].
 - A report file that cannot be written (`--output-file`) exits with 2, not
   0 or 1; `print_output` returns False when that happens ([#506])
 - README lists the exit codes ([#506])
+- SPDX 3 content that is JSON but not valid SPDX 3 JSON-LD, such as an
+  element without `spdxId`, an unknown or abstract type, or a `@graph` that
+  is not a list, is reported as a parsing error, not raised as an exception
+  ([#507])
+- SPDX 3 SBOM type (FSCT3 "SBOM generation context") is read from the root
+  that is an `Sbom`, not only from the first root; a document may have
+  several roots ([#507])
 
 [#502]: https://github.com/spdx/ntia-conformance-checker/pull/502
 [#505]: https://github.com/spdx/ntia-conformance-checker/pull/505
 [#506]: https://github.com/spdx/ntia-conformance-checker/pull/506
+[#507]: https://github.com/spdx/ntia-conformance-checker/pull/507
 
 ## [6.1.1] - 2026-11-27
 
