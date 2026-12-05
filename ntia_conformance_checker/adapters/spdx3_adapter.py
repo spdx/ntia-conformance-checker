@@ -251,12 +251,10 @@ class Spdx3Adapter(SbomAdapter):
         sbom_types: list[str] = []
 
         # A document may have several roots (SPDX 3.0.1 Core/Properties/
-        # rootElement has no maximum count); use the SBOM if one is a root.
-        root_elem = next(
-            (r for r in root_elements if isinstance(r, spdx3.software_Sbom)),
-            root_elements[0],
-        )
-        if not isinstance(root_elem, spdx3.software_Sbom):
+        # rootElement has no maximum count); check every SBOM among them.
+        sboms = [r for r in root_elements if isinstance(r, spdx3.software_Sbom)]
+        if not sboms:
+            root_elem = root_elements[0]
             doc_id = getattr(self.spdx3_doc, "spdxId", None)
             root_elem_id = getattr(root_elem, "spdxId", None)
             error_msg = (
@@ -269,8 +267,11 @@ class Spdx3Adapter(SbomAdapter):
             conformance_messages.append(ValidationMessage(error_msg, context))
             return []
 
-        sbom_types = [
-            type_.strip() for type_ in getattr(root_elem, "software_sbomType", [])
-        ]
+        # Each SBOM must declare its type
+        for sbom in sboms:
+            types = [t.strip() for t in getattr(sbom, "software_sbomType", [])]
+            if not types:
+                return []
+            sbom_types.extend(t for t in types if t not in sbom_types)
 
         return sbom_types
