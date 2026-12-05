@@ -9,3 +9,5 @@
 | [missing_supplier_name.json](./missing_supplier_name.json) | Missing `suppliedBy` property in the `/Dataset/DatasetPackage`. | no_elements_missing.json with `suppliedBy` removed. |
 | [missing_version.json](./missing_version.json) | Missing `packageVersion` in the `/Dataset/DatasetPackage`. | no_elements_missing.json with `packageVersion` removed. |
 | [missing_unique_identifiers.json](./missing_unique_identifiers.json) | Missing `spdxId` property in the "data.csv" `/Software/File`. | no_elements_missing.json with `spdxId` removed. |
+| [two_sboms.json](./two_sboms.json) | The `SpdxDocument` has two `/Software/Sbom` in `rootElement`, both with an SBOM type. The second SBOM's package has no supplier and no version. | no_elements_missing.json with a second `/Software/Sbom` and `/Software/Package` added. |
+| [two_sboms_second_without_type.json](./two_sboms_second_without_type.json) | As two_sboms.json, but the second `/Software/Sbom` has no `software_sbomType`. | two_sboms.json with `software_sbomType` removed from the second SBOM. |
