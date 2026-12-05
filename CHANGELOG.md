@@ -40,13 +40,13 @@ and this project adheres to [Semantic Versioning][semver].
   several roots ([#507])
 - When an SPDX 3 document has several roots that are an `Sbom`, the SBOM type
   is checked on each of them, and "SBOM generation context (SBOM type)
-  provided?" is true only when every `Sbom` has a type ([#390])
+  provided?" is true only when every `Sbom` has a type ([#509])
 
 [#502]: https://github.com/spdx/ntia-conformance-checker/pull/502
 [#505]: https://github.com/spdx/ntia-conformance-checker/pull/505
 [#506]: https://github.com/spdx/ntia-conformance-checker/pull/506
 [#507]: https://github.com/spdx/ntia-conformance-checker/pull/507
-[#390]: https://github.com/spdx/ntia-conformance-checker/issues/390
+[#509]: https://github.com/spdx/ntia-conformance-checker/pull/509
 
 ## [6.1.1] - 2026-11-27
 
