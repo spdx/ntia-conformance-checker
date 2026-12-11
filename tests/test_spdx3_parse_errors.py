@@ -105,3 +105,19 @@ def test_sbom_type_from_any_root(
     assert bool(checker.sbom_gen_context) is has_type
     messages = [m.validation_message for m in checker.conformance_messages]
     assert any("SBOM type" in m for m in messages) is not has_type
+
+
+def test_no_sbom_root_message_lists_every_root(tmp_path: Path) -> None:
+    """With several roots and none of them an SBOM, the message names them all."""
+    doc = _load()
+    _first(doc, "SpdxDocument")["rootElement"] = [
+        _first(doc, type_)["spdxId"]
+        for type_ in ["dataset_DatasetPackage", "software_File"]
+    ]
+    checker = SbomChecker(_write(tmp_path, doc), sbom_spec="spdx3")
+    assert not checker.sbom_gen_context
+    messages = [m.validation_message for m in checker.conformance_messages]
+    sbom_messages = [m for m in messages if "SBOM type" in m]
+    assert len(sbom_messages) == 1
+    assert "at least one rootElement" in sbom_messages[0]
+    assert "'dataset_DatasetPackage', 'software_File'" in sbom_messages[0]
