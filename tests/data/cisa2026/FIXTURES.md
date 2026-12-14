@@ -6,9 +6,9 @@ SPDX-License-Identifier: Apache-2.0
 
 # CISA 2026 Minimum Elements test fixtures
 
-Input files for issue #305. They cover three areas that the 2026 edition adds
-or changes: SBOM tool name and version, component producer, and component
-hash. They are data only. No rule, adapter or test code is included, and
+Input files for issue #305. They cover four areas that the 2026 edition adds
+or changes: SBOM tool name and version, component producer, component hash,
+and component license. They are data only. No rule, adapter or test code is included, and
 **no file carries an expected pass/fail verdict for the 2026 rules**, because
 those rules are not decided yet.
 
@@ -45,10 +45,11 @@ Software Bill of Materials (SBOM)*, v2.1, July 29, 2026
 | `component_producer_absent_spdx2.json` | Baseline with `originator` removed from `example-json-parser`. Its `supplier` is still present and names a different organization. | Data Fields > Component Data > "Component Producer" (Major Update), p. 10: "The name of an entity that creates, defines, and identifies components." | Open question (a): whether producer falls back to `supplier`. With a fallback this package has a producer; without one it does not. The file takes no side. |
 | `component_producer_noassertion_spdx2.json` | Baseline with `"originator": "NOASSERTION"` on `example-json-parser`. Its `supplier` is still present. | Same element, p. 11: "If there is no clear indication of component producer, the SBOM author should explicitly indicate that the component is of unknown provenance to acknowledge the lack of traceability." Also Practices and Processes > "Explicitly Identifying Unknown Information" (Major Update), pp. 13-14. | Open question (b): whether `NOASSERTION` is an acceptable explicit unknown. Also (a): whether a fallback to `supplier` applies when `originator` is `NOASSERTION`. |
 | `component_hash_absent_spdx2.json` | Baseline with `checksums` removed from `example-json-parser`. | Data Fields > Component Data > "Component Hash Value" (New), p. 11: "The output generated from applying a cryptographic hash algorithm to an executable component artifact." Also "Component Hash Algorithm" (New), pp. 11-12: "The cryptographic algorithm used to compute the Component Hash Value of the software component." | Which algorithms are acceptable; whether a package-level checksum satisfies "executable component artifact"; failure versus advisory. |
-| `baseline_spdx3.json` | SPDX 3.0.1 JSON-LD equivalent of the baseline: `CreationInfo` with `createdBy` (an `Organization`) and `createdUsing` (a `Tool` named `ExampleSbomGenerator`); `software_Sbom` with `software_sbomType` `build`; three `software_Package` elements with `suppliedBy`, `originatedBy`, `verifiedUsing` (a `Hash`, `sha256`), `software_packageUrl`; `hasConcludedLicense` and `dependsOn` relationships. | The "present" case for the three SPDX 3 variants. | **Tool version is not present**: the SPDX 3.0.1 model defines no version property on `Tool`, and this file does not invent a convention for it. |
+| `baseline_spdx3.json` | SPDX 3.0.1 JSON-LD equivalent of the baseline: `CreationInfo` with `createdBy` (an `Organization`) and `createdUsing` (a `Tool` named `ExampleSbomGenerator`); `software_Sbom` with `software_sbomType` `build`; three `software_Package` elements with `suppliedBy`, `originatedBy`, `verifiedUsing` (a `Hash`, `sha256`), `software_packageUrl`; `hasDeclaredLicense`, `hasConcludedLicense` and `dependsOn` relationships (both license relationships, matching the SPDX 2 baseline's `licenseDeclared` and `licenseConcluded`). | The "present" case for the four SPDX 3 variants. | **Tool version is not present**: the SPDX 3.0.1 model defines no version property on `Tool`, and this file does not invent a convention for it. |
 | `sbom_tool_absent_spdx3.json` | SPDX 3 baseline with `createdUsing` and the `Tool` element removed. | "SBOM Tool Name" (New), p. 9 (quoted above). | Same as the SPDX 2 file. |
 | `component_producer_absent_spdx3.json` | SPDX 3 baseline with `originatedBy` removed from `example-json-parser`. `suppliedBy` is still present and points to a different organization. | "Component Producer" (Major Update), p. 10 (quoted above). | Open question (a), as for the SPDX 2 file. |
 | `component_hash_absent_spdx3.json` | SPDX 3 baseline with `verifiedUsing` removed from `example-json-parser`. | "Component Hash Value" and "Component Hash Algorithm" (New), pp. 11-12 (quoted above). | Whether the hash belongs on the package or on a distribution artifact file (the BSI fixtures in `tests/data/bsi/` use the latter). |
+| `component_license_concluded_only_spdx3.json` | SPDX 3 baseline with the `hasDeclaredLicense` relationship removed from `example-json-parser`. Its `hasConcludedLicense` remains. | Data Fields > Component Data > "Component License" (New), p. 13: "The identifier(s) for the license(s) under which the software component is available." | Whether a concluded license alone satisfies the element. `cisa2026.yaml` on `spec-not-covered` reads `hasDeclaredLicense` only, so this file fails COMP-006 there. |
 
 Open question (c), sequencing with the planned `RuleBasedChecker`: the files
 are plain inputs and do not depend on any checker class, rule file or adapter
@@ -84,8 +85,13 @@ the model, not a cited mapping.
   `validate_full_spdx_document`: 0 messages for all six files.
 - SPDX 3: parsed with the repository's `parse_spdx3_file` and
   `validate_spdx3_data` (0 messages), and validated with pyshacl 0.40.2
-  against `refs/spdx/spdx-model-3.0.1.ttl` (all four conform).
-- Existing checker: `sbomcheck -c ntia` reports all ten files conformant.
+  against `refs/spdx/spdx-model-3.0.1.ttl` (all five conform).
+- Existing checker: `sbomcheck -c ntia` reports all eleven files conformant.
   Within a format, the `ntia`, `fsct3-min` and `bsi` reports are identical for
   the baseline and every variant, which is expected: none of the three
   existing standards checks the fields these files vary.
+- Rules on `bact/spec-not-covered` (commit 2355afc), `sbomcheck --comply
+  cisa2026`: `baseline_spdx3.json` is conformant, and each SPDX 3 variant
+  reports exactly one element missing (META-007 tool, COMP-001 producer,
+  COMP-003/004 hash, COMP-006 license). The SPDX 2 files are skipped there,
+  because those rules are scoped to SPDX 3.

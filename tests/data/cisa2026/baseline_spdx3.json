@@ -144,7 +144,17 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.com/spdx/cisa2026/baseline/Relationship-license-example-app",
+      "spdxId": "https://example.com/spdx/cisa2026/baseline/Relationship-declared-license-example-app",
+      "creationInfo": "_:creationinfo",
+      "from": "https://example.com/spdx/cisa2026/baseline/Package-example-app",
+      "relationshipType": "hasDeclaredLicense",
+      "to": [
+        "https://example.com/spdx/cisa2026/baseline/License-example-app"
+      ]
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.com/spdx/cisa2026/baseline/Relationship-concluded-license-example-app",
       "creationInfo": "_:creationinfo",
       "from": "https://example.com/spdx/cisa2026/baseline/Package-example-app",
       "relationshipType": "hasConcludedLicense",
@@ -160,7 +170,17 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.com/spdx/cisa2026/baseline/Relationship-license-example-json-parser",
+      "spdxId": "https://example.com/spdx/cisa2026/baseline/Relationship-declared-license-example-json-parser",
+      "creationInfo": "_:creationinfo",
+      "from": "https://example.com/spdx/cisa2026/baseline/Package-example-json-parser",
+      "relationshipType": "hasDeclaredLicense",
+      "to": [
+        "https://example.com/spdx/cisa2026/baseline/License-example-json-parser"
+      ]
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.com/spdx/cisa2026/baseline/Relationship-concluded-license-example-json-parser",
       "creationInfo": "_:creationinfo",
       "from": "https://example.com/spdx/cisa2026/baseline/Package-example-json-parser",
       "relationshipType": "hasConcludedLicense",
@@ -176,7 +196,17 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.com/spdx/cisa2026/baseline/Relationship-license-example-tls-library",
+      "spdxId": "https://example.com/spdx/cisa2026/baseline/Relationship-declared-license-example-tls-library",
+      "creationInfo": "_:creationinfo",
+      "from": "https://example.com/spdx/cisa2026/baseline/Package-example-tls-library",
+      "relationshipType": "hasDeclaredLicense",
+      "to": [
+        "https://example.com/spdx/cisa2026/baseline/License-example-tls-library"
+      ]
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.com/spdx/cisa2026/baseline/Relationship-concluded-license-example-tls-library",
       "creationInfo": "_:creationinfo",
       "from": "https://example.com/spdx/cisa2026/baseline/Package-example-tls-library",
       "relationshipType": "hasConcludedLicense",
