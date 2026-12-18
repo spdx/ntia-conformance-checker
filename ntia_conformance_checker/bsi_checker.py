@@ -62,6 +62,33 @@ def _ids_with_license_expression(
     }
 
 
+def _has_source_artifact_uri(obj: object) -> bool:
+    """
+    Check whether an element has a source code URI.
+
+    BSI TR-03183-2 v2.1.0 §8.2 Table 11 "Source code URI" maps the URI to an
+    ``externalRef`` with ``externalRefType`` ``SourceArtifact`` (SPDX 3.0.1
+    Core/Vocabularies/ExternalRefType ``sourceArtifact``) and a ``locator``.
+
+    Args:
+        obj: The source artifact that ``generates`` the component.
+
+    Returns:
+        bool: True if ``obj`` has a ``sourceArtifact`` reference with a
+        non-blank locator.
+    """
+    for ext_ref in getattr(obj, "externalRef", None) or []:
+        ref_type = str(getattr(ext_ref, "externalRefType", "") or "")
+        if ref_type.rsplit("/", maxsplit=1)[-1].lower() != "sourceartifact":
+            continue
+        locators = getattr(ext_ref, "locator", None) or []
+        if isinstance(locators, str):
+            locators = [locators]
+        if any(isinstance(loc, str) and loc.strip() for loc in locators):
+            return True
+    return False
+
+
 # BSI TR-03183-2 v2.1.0 §4 "SBOM formats": an SBOM MUST be valid "System
 # Package Data Exchange (SPDX), version 3.0.1 or higher" (or CycloneDX 1.6+,
 # which this tool does not read). The version is the document's specVersion.
@@ -644,6 +671,11 @@ class BSIChecker(BaseChecker):
         """
         Check if the component has a Source code URI.
         BSI Requirement: MUST be included IF it exists (Additional Data Field).
+
+        BSI TR-03183-2 v2.1.0 §8.2 Table 11 "Source code URI": a source
+        artifact (``software_primaryPurpose`` ``source``) that ``generates``
+        the component, with a ``sourceArtifact`` external reference. Other
+        external reference types, or one without a locator, do not count.
         """
         missing: list[tuple[str, str]] = []
         if not isinstance(self.doc, spdx3.SHACLObjectSet):
@@ -675,7 +707,7 @@ class BSIChecker(BaseChecker):
                 purposes_str = [str(p).lower() for p in purposes]
 
                 if any("source" in p for p in purposes_str):
-                    if getattr(obj, "externalRef", []):
+                    if _has_source_artifact_uri(obj):
                         is_valid_source = True
 
             if is_valid_source:
