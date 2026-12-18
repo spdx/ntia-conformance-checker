@@ -238,7 +238,16 @@ class Spdx3Adapter(SbomAdapter):
     def get_sbom_types(
         self, conformance_messages: list[ValidationMessage]
     ) -> list[str]:
-        """In SPDX 3, SBOM type is only available in /Software/Sbom class."""
+        """Get the SBOM types of every /Software/Sbom in rootElement.
+
+        In SPDX 3, SBOM type is only available in /Software/Sbom class.
+
+        Returns:
+            list[str]: The types of all the SBOM roots, each listed once, in
+            root order. Empty when no root is an SBOM (a conformance message
+            is added) or when any SBOM root has no type. Roots that are not
+            resolved to an element are skipped.
+        """
         if not self.spdx3_doc:
             return []
 
@@ -251,26 +260,34 @@ class Spdx3Adapter(SbomAdapter):
         sbom_types: list[str] = []
 
         # A document may have several roots (SPDX 3.0.1 Core/Properties/
-        # rootElement has no maximum count); use the SBOM if one is a root.
-        root_elem = next(
-            (r for r in root_elements if isinstance(r, spdx3.software_Sbom)),
-            root_elements[0],
-        )
-        if not isinstance(root_elem, spdx3.software_Sbom):
+        # rootElement has no maximum count); check every SBOM among them.
+        sboms = [r for r in root_elements if isinstance(r, spdx3.software_Sbom)]
+        if not sboms:
             doc_id = getattr(self.spdx3_doc, "spdxId", None)
-            root_elem_id = getattr(root_elem, "spdxId", None)
+            # Point at the root only when there is a single one
+            root_elem_id = (
+                getattr(root_elements[0], "spdxId", None)
+                if len(root_elements) == 1
+                else None
+            )
+            found = ", ".join(repr(type(r).__name__) for r in root_elements)
             error_msg = (
                 "To have SBOM type (SBOM generation context) information, "
-                "the rootElement of the SpdxDocument shall be of type "
+                "at least one rootElement of the SpdxDocument shall be of type "
                 "/Software/Sbom. "
-                f"Found: {type(root_elem).__name__!r}"
+                f"Found: {found}"
             )
             context = ValidationContext(parent_id=doc_id, spdx_id=root_elem_id)
             conformance_messages.append(ValidationMessage(error_msg, context))
             return []
 
-        sbom_types = [
-            type_.strip() for type_ in getattr(root_elem, "software_sbomType", [])
-        ]
+        # FSCT 3rd ed. §2.2.1.3 "Type" calls the type optional ("an
+        # aspirational goal"); it is required here, as for a single SBOM, and
+        # for every SBOM (stricter, see README).
+        for sbom in sboms:
+            types = [t.strip() for t in getattr(sbom, "software_sbomType", [])]
+            if not types:
+                return []
+            sbom_types.extend(t for t in types if t not in sbom_types)
 
         return sbom_types
