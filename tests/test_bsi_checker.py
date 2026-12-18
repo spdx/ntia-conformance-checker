@@ -313,3 +313,56 @@ def test_bsichecker_spdx3_spec_version(
 
     assert sbom.table_elements[0] == (SBOM_FORMAT_LABEL, accepted)
     assert sbom.compliant is accepted
+
+
+@pytest.mark.parametrize(
+    ("external_refs", "missing"),
+    [
+        (
+            [
+                {
+                    "externalRefType": "sourceArtifact",
+                    "locator": "https://example.com/src",
+                }
+            ],
+            False,
+        ),
+        (
+            [
+                {"externalRefType": "documentation", "locator": "https://example.com"},
+                {"externalRefType": "sourceArtifact", "locator": "https://example.com"},
+            ],
+            False,
+        ),
+        (
+            [{"externalRefType": "documentation", "locator": "https://example.com"}],
+            True,
+        ),
+        ([{"externalRefType": "sourceArtifact"}], True),
+        ([{"externalRefType": "sourceArtifact", "locator": " "}], True),
+        ([], True),
+    ],
+)
+def test_bsichecker_source_code_uri_ref_type(
+    tmp_path: Path, external_refs: list[dict[str, str]], missing: bool
+) -> None:
+    """
+    Only a sourceArtifact reference with a locator is a source code URI.
+
+    BSI TR-03183-2 v2.1.0 §8.2 Table 11 "Source code URI".
+    """
+    sbom_json = json.loads(
+        Path(BSI_DATA_DIR, "compliant_bsi_spdx3.json").read_text(encoding="utf-8")
+    )
+    for obj in sbom_json["@graph"]:
+        if obj.get("spdxId") == "https://example.com/spdx/source-01":
+            obj["externalRef"] = [{"type": "ExternalRef", **r} for r in external_refs]
+    test_file = tmp_path / "sbom.json"
+    test_file.write_text(json.dumps(sbom_json), encoding="utf-8")
+
+    sbom = BSIChecker(str(test_file), compliance="bsi", sbom_spec="spdx3")
+
+    assert not sbom.parsing_errors
+    assert bool(sbom.components_without_source_code_uris) is missing
+    # A source code URI is an additional data field: it does not decide compliance.
+    assert sbom.compliant
