@@ -36,6 +36,10 @@ def test_output_none_accepted(monkeypatch: MonkeyPatch) -> None:
     assert _parse(monkeypatch, ["f.json", "-r", "none"]).output == "none"
 
 
+def test_output_sarif_accepted(monkeypatch: MonkeyPatch) -> None:
+    assert _parse(monkeypatch, ["f.json", "--output", "sarif"]).output == "sarif"
+
+
 def test_output_invalid_exits(monkeypatch: MonkeyPatch) -> None:
     with pytest.raises(SystemExit):
         _parse(monkeypatch, ["f.json", "--output", "bogus"])

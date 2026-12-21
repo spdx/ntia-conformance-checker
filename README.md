@@ -154,6 +154,7 @@ choices:
     json        Report in JSON format
     none        No report
     print       Report in regular text format
+    sarif       Report in SARIF 2.1.0 format
 
 Examples:
   sbomcheck sbom.spdx
@@ -175,6 +176,18 @@ sbomcheck sbom.spdx --output json
 
 With `--output-file`, the JSON is
 [RFC 8785](https://www.rfc-editor.org/rfc/rfc8785) canonical.
+
+To generate the output in [SARIF](https://sarifweb.azurewebsites.net/)
+2.1.0 format, for integration with code-scanning and other
+static-analysis tools, run:
+
+```bash
+sbomcheck sbom.spdx --output sarif --output-file report.sarif
+```
+
+Each failed check is a SARIF result under a stable rule ID
+(e.g. `SBOM-NTIA-DF-001`); the full rule catalogue and the standard's
+category/clause taxonomies are included in the log.
 
 To analyze an SPDX 3 JSON file, run:
 
