@@ -324,9 +324,15 @@ class RuleBasedChecker(BaseChecker):
             raise ValueError(f"{where}: active rule has no probe")
         try:
             probe = lookup(rule.probe.name)
-            inspect.signature(probe).bind(self, **rule.probe.params)
-        except (KeyError, TypeError) as err:  # no such probe, or wrong parameters
+        except KeyError as err:
             raise ValueError(f"{where}: {err.args[0]}") from err
+        try:
+            inspect.signature(probe).bind(self, **rule.probe.params)
+        except TypeError as err:
+            raise ValueError(
+                f"{where}: probe {rule.probe.name!r} does not take the "
+                f"parameters {sorted(rule.probe.params)}"
+            ) from err
         try:
             return list(probe(self, **rule.probe.params))
         except ValueError as err:
