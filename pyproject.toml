@@ -125,6 +125,9 @@ type = "organization"
 disable = "duplicate-code"
 ignore = ["_version.py"]
 
+[tool.pytest.ini_options]
+markers = ["slow: slow tests; run with --slow"]
+
 [tool.ruff]
 line-length = 88 # Same as black
 indent-width = 4 # Same as black

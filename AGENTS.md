@@ -34,7 +34,9 @@
 - Unit tests for new code paths and edge cases; type-focused tests when
   relevant.
 - Deterministic and fast; no network I/O unless explicitly testing
-  integration. `tests/test_real_world.py` is slow; run it only when necessary.
+  integration. Mark a slow test with `@pytest.mark.slow`: it is skipped by
+  default, also in CI; run it with `pytest --slow` when behavior changes and
+  before a release.
 - If CI fails because of differing dependency versions, pin the tool or add an
   explanatory comment, and raise a PR to align versions.
 

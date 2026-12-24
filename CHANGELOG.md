@@ -17,6 +17,9 @@ and this project adheres to [Semantic Versioning][semver].
 
 ### Changed
 
+- Tests marked `slow` are skipped by default, also in CI; run them with
+  `pytest --slow`. The only one is the real-world SBOM `spdx_sample_04.spdx`,
+  which takes more than a minute to parse ([#527])
 - "Dependency relationships provided?" counts `hasOptionalComponent` (SPDX 2
   `OPTIONAL_COMPONENT_OF`) as a dependency relationship, like `contains`; see
   Q6 in `FAQ.md` ([#505])
@@ -51,6 +54,7 @@ and this project adheres to [Semantic Versioning][semver].
 [#507]: https://github.com/spdx/ntia-conformance-checker/pull/507
 [#509]: https://github.com/spdx/ntia-conformance-checker/pull/509
 [#517]: https://github.com/spdx/ntia-conformance-checker/issues/517
+[#527]: https://github.com/spdx/ntia-conformance-checker/pull/527
 
 ## [6.1.1] - 2026-11-27
 
