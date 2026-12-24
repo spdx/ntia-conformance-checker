@@ -54,7 +54,7 @@ rules:
   # ---- SBOM Meta-Information (§2.2.1) ----------------------------------
 
   - number: 1
-    slug: fsct3-author-name-missing
+    slug: fsct3-sbom-author-missing
     spec_category: sbom-meta-information
     spec_clause_number: "2.2.1.1"
     spec_clause_name: Author Name
@@ -69,7 +69,7 @@ rules:
     json_key: authorNameProvided
 
   - number: 2
-    slug: fsct3-timestamp-missing
+    slug: fsct3-sbom-timestamp-missing
     spec_category: sbom-meta-information
     spec_clause_number: "2.2.1.2"
     spec_clause_name: Timestamp
@@ -83,8 +83,9 @@ rules:
       params: { attribute: timestamp }
     json_key: timestampProvided
 
-  # FSCT 3rd ed. §2.2.1.3 "Type" calls the type optional ("an aspirational
-  # goal"); it is required here, for every SBOM (stricter, see README).
+  # FSCT 3rd ed. §2.2.1.3 "Type": "This Attribute is optional and considered an
+  # aspirational goal"; §3.2 "SBOM Creation: When" asks authors to "consider
+  # using" it. Checked as a recommendation, as in the BOM vocabulary.
   - number: 3
     slug: fsct3-sbom-type-missing
     spec_category: sbom-meta-information
@@ -94,14 +95,15 @@ rules:
     element_id: sbom_type
     element_description: SBOM type (SBOM generation context)
     competency_question: SBOM generation context (SBOM type) provided?
-    warning: An SBOM must declare its type (SBOM generation context).
+    warning: An SBOM should declare its type (SBOM generation context).
+    provision: recommendation
     probe:
       name: require_document_attribute
       params: { attribute: sbom_type }
     json_key: sbomTypeProvided
 
   - number: 4
-    slug: fsct3-primary-component-missing
+    slug: fsct3-sbom-primary-component-missing
     spec_category: sbom-meta-information
     spec_clause_number: "2.2.1.4"
     spec_clause_name: Primary Component (or Root of Dependencies)
@@ -111,27 +113,6 @@ rules:
     competency_question: Primary component (root of dependencies) provided?
     warning: An SBOM should identify a primary component.
     status: catalogue-only
-
-  # BOM-FSCT2024-META-005 is a stop-gap: FSCT §2.2.2.6 ("Relationship") wants a
-  # per-component relationship + completeness assertion, which we treat
-  # as catalogue-only (BOM-FSCT2024-COMP-006).  Until that lands, we fall back to
-  # the NTIA-inherited document-level check "the SBOM declares at least
-  # one dependency relationship".  When BOM-FSCT2024-COMP-006 becomes active,
-  # this META-005 rule should be retired.
-  - number: 5
-    slug: fsct3-dependency-relationships-missing
-    spec_category: sbom-meta-information
-    spec_clause_number: "2.2.2.6"
-    spec_clause_name: Relationship (NTIA-inherited document-level check)
-    spec_clause_uri: https://www.cisa.gov/resources-tools/resources/framing-software-component-transparency-2024
-    element_id: dependency_relationship
-    element_description: dependency relationships
-    competency_question: Dependency relationships provided?
-    warning: An SBOM should declare dependency relationships.
-    probe:
-      name: require_document_attribute
-      params: { attribute: dependency_relationship }
-    json_key: dependencyRelationshipsProvided
 
   # ---- Component Attributes (§2.2.2) -----------------------------------
 
@@ -166,7 +147,7 @@ rules:
     json_key: componentVersions
 
   - number: 3
-    slug: fsct3-supplier-name-missing
+    slug: fsct3-component-supplier-missing
     spec_category: component-attributes
     spec_clause_number: "2.2.2.3"
     spec_clause_name: Supplier Name
@@ -181,7 +162,7 @@ rules:
     json_key: componentSuppliers
 
   - number: 4
-    slug: fsct3-unique-identifier-missing
+    slug: fsct3-component-identifier-missing
     spec_category: component-attributes
     spec_clause_number: "2.2.2.4"
     spec_clause_name: Unique Identifier
@@ -195,8 +176,11 @@ rules:
       params: { attribute: unique_identifier }
     json_key: componentIdentifiers
 
+  # FSCT 3rd ed. §2.2.2.5 "Cryptographic Hash", Minimum Expected: a hash is
+  # expected only where it "was provided or sufficient information is available
+  # to generate the hash", which an SBOM does not tell; so a recommendation.
   - number: 5
-    slug: fsct3-cryptographic-hash-missing
+    slug: fsct3-component-hash-missing
     spec_category: component-attributes
     spec_clause_number: "2.2.2.5"
     spec_clause_name: Cryptographic Hash
@@ -205,25 +189,34 @@ rules:
     element_description: component cryptographic hash
     competency_question: All component cryptographic hashes provided?
     warning: An SBOM component should have a cryptographic hash.
+    provision: recommendation
     status: catalogue-only
 
+  # FSCT 3rd ed. §2.2.2.6 "Relationship", Minimum Expected: "Relationships and
+  # relationship completeness declared for the Primary Component and direct
+  # Dependencies". The check covers a part of it: the SBOM declares at least one
+  # dependency relationship. It does not check the relationships of each
+  # component, nor their completeness (§2.2.2.6.4).
   - number: 6
-    slug: fsct3-relationship-missing
+    slug: fsct3-component-relationship-missing
     spec_category: component-attributes
     spec_clause_number: "2.2.2.6"
     spec_clause_name: Relationship
     spec_clause_uri: https://www.cisa.gov/resources-tools/resources/framing-software-component-transparency-2024
-    element_id: relationship
-    element_description: component relationship and completeness
-    competency_question: All component relationships provided?
-    warning: An SBOM component should declare its relationship and completeness.
-    status: catalogue-only
+    element_id: dependency_relationship
+    element_description: dependency relationships
+    competency_question: Dependency relationships provided?
+    warning: An SBOM should declare dependency relationships.
+    probe:
+      name: require_document_attribute
+      params: { attribute: dependency_relationship }
+    json_key: dependencyRelationshipsProvided
 
   # FSCT 3rd ed. §2.2.2.7 "License" and §2.2.2.8 "Copyright Notice" expect
   # these for the primary component at the minimum; they are checked here for
   # every component (stricter, see README).
   - number: 7
-    slug: fsct3-concluded-license-missing
+    slug: fsct3-component-license-missing
     spec_category: component-attributes
     spec_clause_number: "2.2.2.7"
     spec_clause_name: License
@@ -238,7 +231,7 @@ rules:
     json_key: componentConcludedLicenses
 
   - number: 8
-    slug: fsct3-copyright-notice-missing
+    slug: fsct3-component-copyright-notice-missing
     spec_category: component-attributes
     spec_clause_number: "2.2.2.8"
     spec_clause_name: Copyright Notice

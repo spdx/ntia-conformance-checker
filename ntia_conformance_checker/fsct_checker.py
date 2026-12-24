@@ -25,6 +25,8 @@ class FSCT3Checker(RuleBasedChecker):
 
     The requirements are the rules of ``rules/fsct3.yaml``. All its active
     rules are at level 0, so the higher levels check the same requirements.
+    The SBOM type is a recommendation (§2.2.1.3 "Type"): an SBOM without it can
+    conform.
 
     See:
         https://www.cisa.gov/resources-tools/resources/framing-software-component-transparency-2024

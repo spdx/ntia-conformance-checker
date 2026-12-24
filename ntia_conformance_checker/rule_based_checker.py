@@ -7,7 +7,7 @@
 from __future__ import annotations
 
 import inspect
-from typing import Any
+from typing import TYPE_CHECKING, get_args
 
 from spdx_tools.spdx.validation.validation_message import (
     ValidationContext,
@@ -19,7 +19,11 @@ from .constants import DEFAULT_SBOM_SPEC
 from .model import COMPONENT_ELEMENT_IDS, Finding, RuleResult
 from .probes import lookup
 from .registry import get_spec
-from .spec import Spec, SpecRule
+from .spec import Provision, Spec, SpecRule
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
+    from typing import Any
 
 _UNPARSED = Finding(component_id="document", note="The SBOM could not be parsed.")
 _NOT_EVALUATED = Finding(
@@ -43,6 +47,7 @@ def _element_id(rule: SpecRule) -> str:
     return str(attribute or rule.element_id)
 
 
+# pylint: disable=too-many-instance-attributes
 class RuleBasedChecker(BaseChecker):
     """
     Checker that evaluates the rules of a :class:`~.spec.Spec`.
@@ -113,14 +118,22 @@ class RuleBasedChecker(BaseChecker):
         self.compliant = bool(self.doc) and self.check_compliance()
         self._report_empty_maturity_levels()
         self._report_uncovered_sbom_spec()
+        self._sort_components_by_provision()
+        rows = [
+            rule
+            for rule in self._reported_rules()
+            if self._result_of(rule).outcome != "not-applicable"
+        ]
         self.table_elements = [
             (
                 rule.competency_question or self._spec.rule_id(rule),
                 self._result_of(rule).outcome == "present",
             )
-            for rule in self._reported_rules()
-            if self._result_of(rule).outcome != "not-applicable"
+            for rule in rows
         ]
+        self._advisory_rows = frozenset(
+            i for i, rule in enumerate(rows) if rule.provision == "recommendation"
+        )
 
     @property
     def spec(self) -> Spec:
@@ -216,6 +229,35 @@ class RuleBasedChecker(BaseChecker):
             return ""
         return f"{self._maturity} ({self._spec.maturity(self._maturity).id})"
 
+    def _sort_components_by_provision(self) -> None:
+        """
+        Tell components without required information from the others.
+
+        Information is required if a rule with the ``requirement`` provision is
+        about it. That of the other rules leaves ``all_components_without_info``
+        for ``components_without_advisory_info`` if a rule recommends it, and is
+        in neither list if the rules only permit it.
+        """
+        names = {
+            provision: set(
+                self._element_names(
+                    rule
+                    for rule in self._reported_rules()
+                    if rule.provision == provision
+                )
+            )
+            for provision in get_args(Provision)
+        }
+        recommended = names["recommendation"] - names["requirement"]
+        permitted = names["permission"] - names["requirement"]
+        entries = self.all_components_without_info
+        self.all_components_without_info = [
+            entry for entry in entries if entry[0] not in recommended | permitted
+        ]
+        self.components_without_advisory_info = [
+            entry for entry in entries if entry[0] in recommended
+        ]
+
     def _check_rule_ids(self) -> None:
         """
         Check that every rule of the spec has its own id.
@@ -280,14 +322,24 @@ class RuleBasedChecker(BaseChecker):
         Returns:
             list[str]: Keys of ``_COMPONENTS_WITHOUT_INFO``, in spec order.
         """
+        return self._element_names(
+            rule for rule in self._reported_rules() if rule.maturity >= lowest
+        )
+
+    def _element_names(self, rules: Iterable[SpecRule]) -> list[str]:
+        """
+        Get the ``MIN_ELEMENTS`` names of the elements of some rules.
+
+        Args:
+            rules: Rules of the spec.
+
+        Returns:
+            list[str]: Keys of ``_COMPONENTS_WITHOUT_INFO``, in rule order.
+        """
         names = {
             attr: name for name, (attr, _) in self._COMPONENTS_WITHOUT_INFO.items()
         }
-        attrs = (
-            _COMPONENT_ELEMENT_ATTRS.get(_element_id(rule), "")
-            for rule in self._reported_rules()
-            if rule.maturity >= lowest
-        )
+        attrs = (_COMPONENT_ELEMENT_ATTRS.get(_element_id(rule), "") for rule in rules)
         return list(dict.fromkeys(names[attr] for attr in attrs if attr in names))
 
     def _reported_rules(self) -> list[SpecRule]:

@@ -35,7 +35,7 @@ from ntia_conformance_checker.spec_loader import (
 )
 
 _RULES_DIR = Path(registry.__file__).parent / "rules"
-# Rule ids of the BOM requirements ontology, the source of truth for them
+# Rules of the BOM vocabulary, the source of truth for ids, slugs and levels
 _ONTOLOGY = Path(__file__).parent / "data" / "ontology_rules.json"
 
 if TYPE_CHECKING:
@@ -497,9 +497,9 @@ _CATALOGUE = {
     "ntia": "DF-001 supplier, DF-002 name, DF-003 version, DF-004 unique_identifier,"
     " DF-005 dependency_relationship, DF-006 author, DF-007 timestamp",
     "fsct3": "META-001 author, META-002 timestamp, META-003 sbom_type,"
-    " META-004 primary_component!, META-005 dependency_relationship,"
+    " META-004 primary_component!,"
     " COMP-001 name, COMP-002 version, COMP-003 supplier, COMP-004 unique_identifier,"
-    " COMP-005 cryptographic_hash!, COMP-006 relationship!,"
+    " COMP-005 cryptographic_hash!, COMP-006 dependency_relationship,"
     " COMP-007 concluded_license, COMP-008 copyright_notice",
 }  # "!" = catalogue-only
 
@@ -516,11 +516,22 @@ def test_shipped_catalogue_is_pinned(spec_id: str) -> None:
 
 
 @pytest.mark.parametrize("spec_id", ["ntia", "fsct3"])
-def test_rule_ids_are_in_the_ontology_snapshot(spec_id: str) -> None:
+def test_rules_match_the_ontology_snapshot(spec_id: str) -> None:
+    # The level comes from the provision. A `ConditionalRequirement` of the
+    # vocabulary (level `warning`) is a `recommendation` in the rule files.
     spec = get_spec(spec_id)
-    ids = [spec.rule_id(r) for r in spec.rules if r.status != "tbd"]
+    rules = {
+        spec.rule_id(r): {
+            "id": spec.rule_id(r),
+            "slug": r.slug,
+            "level": spec.severity(r),
+            "parent": None,  # Rule files have no sub-rules
+        }
+        for r in spec.rules
+        if r.status != "tbd"
+    }
     known = json.loads(_ONTOLOGY.read_text(encoding="utf-8"))[spec_id]
-    assert sorted(ids) == sorted(known)
+    assert rules == {rule["id"]: rule for rule in known}
 
 
 @pytest.mark.parametrize(

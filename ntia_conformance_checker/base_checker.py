@@ -20,6 +20,8 @@ from .adapters import NullAdapter, SbomAdapter, Spdx2Adapter, Spdx3Adapter
 from .constants import DEFAULT_SBOM_SPEC
 from .graph_utils import analyze_graph
 from .report import (
+    MISSING_ADVISORY,
+    MISSING_REQUIRED,
     ReportContext,
     report_html,
     report_json,
@@ -122,6 +124,11 @@ class BaseChecker(ABC):
     components_without_copyright_texts: list[tuple[str, str]]
     # (info name, components missing that info) pairs.
     all_components_without_info: list[tuple[str, list[tuple[str, str]]]]
+    # The same for info that the standard only recommends; info that it only
+    # permits is in neither list.
+    components_without_advisory_info: list[tuple[str, list[tuple[str, str]]]]
+    # Indexes of the rows of table_elements that are recommendations.
+    _advisory_rows: frozenset[int] = frozenset()
     sbom_gen_context: list[str]  # SBOM types (SPDX 3 only)
 
     doc_version: bool = False  # Has SPDX document version?
@@ -304,6 +311,7 @@ class BaseChecker(ABC):
         self.components_without_concluded_licenses = []
         self.components_without_copyright_texts = []
         self.all_components_without_info = []
+        self.components_without_advisory_info = []
         self.sbom_gen_context = []
 
     def _all_provided(self, missing: Sized) -> bool:
@@ -571,15 +579,17 @@ class BaseChecker(ABC):
         if self._parsing_errors:
             return
 
-        if not self.all_components_without_info:
-            return
-
-        print("Missing required information in these components:")
-        for info_name, components in self.all_components_without_info:
-            print(
-                f"{info_name} ({len(components)}): "
-                f"{', '.join([name for name, _ in components])}"
-            )
+        for label, components_without_info in (
+            (MISSING_REQUIRED, self.all_components_without_info),
+            (MISSING_ADVISORY, self.components_without_advisory_info),
+        ):
+            if components_without_info:
+                print(label)
+            for info_name, components in components_without_info:
+                print(
+                    f"{info_name} ({len(components)}): "
+                    f"{', '.join([name for name, _ in components])}"
+                )
 
     def _maturity_label(self) -> str:
         """
@@ -605,7 +615,11 @@ class BaseChecker(ABC):
             compliance_standard=getattr(self, "compliance_standard", ""),
             compliant=getattr(self, "compliant", False),
             requirement_results=getattr(self, "table_elements", []),
+            advisory_rows=self._advisory_rows,
             components_without_info=getattr(self, "all_components_without_info", []),
+            components_without_advisory_info=getattr(
+                self, "components_without_advisory_info", []
+            ),
             validation_messages=self._validation_messages,
             conformance_messages=self._conformance_messages,
             parsing_errors=self._parsing_errors,
@@ -630,7 +644,11 @@ class BaseChecker(ABC):
             compliance_standard=getattr(self, "compliance_standard", ""),
             compliant=getattr(self, "compliant", False),
             requirement_results=getattr(self, "table_elements", []),
+            advisory_rows=self._advisory_rows,
             components_without_info=getattr(self, "all_components_without_info", []),
+            components_without_advisory_info=getattr(
+                self, "components_without_advisory_info", []
+            ),
             validation_messages=self._validation_messages,
             conformance_messages=self._conformance_messages,
             parsing_errors=self._parsing_errors,

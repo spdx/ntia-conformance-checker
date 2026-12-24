@@ -15,7 +15,10 @@ class NTIAChecker(RuleBasedChecker):
     """
     NTIA Minimum Elements check.
 
-    The requirements are the rules of ``rules/ntia.yaml``.
+    The requirements are the rules of ``rules/ntia.yaml``. "Other Unique
+    Identifiers" is one of the minimum elements, so ``MIN_ELEMENTS`` has it, but
+    a recommendation: an SBOM without it can conform (NTIA 2021 IV. Minimum
+    Elements > Data Fields).
 
     See:
         https://www.ntia.gov/report/2021/minimum-elements-software-bill-materials-sbom

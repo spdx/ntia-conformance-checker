@@ -82,6 +82,9 @@ rules:
       params: { attribute: version }
     json_key: componentVersions
 
+  # NTIA 2021 IV. Minimum Elements > Data Fields: these identifiers "may not be
+  # available for every piece of software, but should be used if they exist".
+  # The check cannot tell whether one exists, so it only recommends them.
   - number: 4
     slug: ntia-component-identifier-missing
     spec_category: data-fields
@@ -92,6 +95,7 @@ rules:
     element_description: component identifier
     competency_question: All component identifiers provided?
     warning: An SBOM component should have a unique identifier.
+    provision: recommendation
     probe:
       name: require_component_attribute
       params: { attribute: unique_identifier }
@@ -100,7 +104,7 @@ rules:
   # ---- Data Fields (document-level) ------------------------------------
 
   - number: 5
-    slug: ntia-dependency-relationships-missing
+    slug: ntia-component-dependency-relationship-missing
     spec_category: data-fields
     spec_clause_number: IV
     spec_clause_name: Data Fields -- Dependency Relationship

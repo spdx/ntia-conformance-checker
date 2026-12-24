@@ -33,7 +33,11 @@ class ReportContext:
     compliance_standard: str = ""
     compliant: bool = False
     requirement_results: list[tuple[str, bool]] | None = None
+    advisory_rows: frozenset[int] = frozenset()  # Recommendations, by index
     components_without_info: list[tuple[str, list[tuple[str, str]]]] | None = None
+    components_without_advisory_info: list[tuple[str, list[tuple[str, str]]]] | None = (
+        None
+    )
     validation_messages: list[ValidationMessage] | None = None
     conformance_messages: list[ValidationMessage] | None = None
     parsing_errors: list[str] | None = None
@@ -43,6 +47,10 @@ class ReportContext:
     components_evaluated: bool = True
     maturity: str = ""  # Maturity level to state; empty to state none
 
+
+# Labels of the lists of components without some information
+MISSING_REQUIRED = "Missing required information in these components:"
+MISSING_ADVISORY = "Missing recommended information in these components:"
 
 _NOT_EVALUATED = (
     "No components are reachable from the SBOM root element; "
@@ -236,13 +244,27 @@ def _generate_graph_text_report(rc: ReportContext) -> list[str]:
     return graph_issues_report
 
 
+def _iter_requirements(rc: ReportContext) -> Iterator[tuple[str, str]]:
+    """
+    Yield the label and the status of each row of the requirement table.
+
+    The status of a failed recommendation says that it is not required, so that
+    it does not read as a reason for non-conformance.
+    """
+    for row, (label, passes) in enumerate(rc.requirement_results or []):
+        status = str(passes)
+        if not passes and row in rc.advisory_rows:
+            status += " (recommended, not required)"
+        yield label, status
+
+
 def _requirements_text(rc: ReportContext) -> list[str]:
     """Requirement table and not-evaluated note, in plain text."""
     lines: list[str] = []
     if rc.requirement_results:
         lines.append("Requirement                                    | Status")
         lines.append("-------------------------------------------------------")
-        for label, value in rc.requirement_results:
+        for label, value in _iter_requirements(rc):
             lines.append(f"{label:<46} | {value}")
         lines.append("")
     if not rc.components_evaluated:
@@ -257,7 +279,7 @@ def _requirements_html(rc: ReportContext) -> list[str]:
         lines.append("<table class='conformance-res-tab'>")
         lines.append("<thead><tr><th>Requirement</th><th>Conformant</th></tr></thead>")
         lines.append("<tbody>")
-        for info_name, val in rc.requirement_results:
+        for info_name, val in _iter_requirements(rc):
             lines.append(
                 "<tr>"
                 "<td class='conformance-res-tab-r'>"
@@ -272,6 +294,37 @@ def _requirements_html(rc: ReportContext) -> list[str]:
     if not rc.components_evaluated:
         lines.append(f"<p class='conformance-res-note'>{_NOT_EVALUATED}</p>")
     return lines
+
+
+def _components_html(
+    label: str, components_without_info: list[tuple[str, list[tuple[str, str]]]] | None
+) -> list[str]:
+    """
+    List components without some information, in HTML.
+
+    Args:
+        label: The label of the list.
+        components_without_info: (info name, components) pairs, where each
+            component is a (name, SPDX ID) pair.
+
+    Returns:
+        list[str]: The lines; empty if there is no component to list.
+    """
+    if not components_without_info:
+        return []
+    lines = [
+        "<div class='conformance-mis'>",
+        f"<p class='conformance-mis-label'>{label}</p>",
+        "<ul class='conformance-mis-list'>",
+    ]
+    for info_name, components in components_without_info:
+        component_names = [
+            _esc(name if name not in (None, "") else id) for name, id in components
+        ]
+        lines.append(
+            f"<li>{info_name} ({len(components)}): {', '.join(component_names)}</li>"
+        )
+    return [*lines, "</ul>", "</div>"]
 
 
 def report_text(
@@ -439,25 +492,10 @@ def report_html(
 
     report.append("</div>")  # End of conformance-res
 
-    # Components without required information
-    if rc.components_without_info:
-        report.append("<div class='conformance-mis'>")
-        report.append(
-            "<p class='conformance-mis-label'>"
-            "Missing required information in these components:"
-            "</p>"
-        )
-        report.append("<ul class='conformance-mis-list'>")
-        for info_name, components in rc.components_without_info:
-            component_names = [
-                _esc(name if name not in (None, "") else id) for name, id in components
-            ]
-            report.append(
-                f"<li>{info_name} ({len(components)}): "
-                f"{', '.join(component_names)}</li>"
-            )
-        report.append("</ul>")
-        report.append("</div>")
+    report.extend(_components_html(MISSING_REQUIRED, rc.components_without_info))
+    report.extend(
+        _components_html(MISSING_ADVISORY, rc.components_without_advisory_info)
+    )
 
     # Validation messages
     if rc.validation_messages:

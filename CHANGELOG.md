@@ -43,18 +43,36 @@ and this project adheres to [Semantic Versioning][semver].
 ### Changed
 
 - `NTIAChecker` and `FSCT3Checker` take their requirements from
-  `rules/ntia.yaml` and `rules/fsct3.yaml` through `RuleBasedChecker`.
-  Verdicts and reports are unchanged. A wrong compliance id is now reported
-  before the file is read. The rules are evaluated once, when the checker is
+  `rules/ntia.yaml` and `rules/fsct3.yaml` through `RuleBasedChecker`. A wrong
+  compliance id is now reported before the file is read. The rules are
+  evaluated once, when the checker is
   created: changing a `components_without_*` list afterwards does not change
   what `check_compliance()` returns ([#525])
-- Rule ids of rule files follow the BOM requirements ontology
-  (<https://w3id.org/bom>), e.g.
+- Rule ids of rule files follow the BOM vocabulary 0.3.0-dev
+  (<https://w3id.org/bom/>), e.g.
   `BOM-NTIA2021-DF-001` and `BOM-FSCT2024-COMP-001`. A rule file sets the
   prefix with `rule_prefix`; without it the id starts with `SBOM-<ID>`
+- SBOM type is recommended, not required, for `fsct3` (FSCT 3rd ed. §2.2.1.3
+  "Type"). This changes verdicts: an SBOM that lacks only its type, such as any
+  SPDX 2 SBOM that meets the other requirements, now conforms
+- "Other Unique Identifiers" is recommended, not required, for `ntia` (NTIA 2021
+  IV. Minimum Elements > Data Fields: "should be used if they exist")
+- For `ntia` and `fsct3`, the text and HTML reports show a failed
+  recommendation as `False (recommended, not required)`, and list components that miss
+  recommended information under "Missing recommended information in these
+  components:". That list is `components_without_advisory_info`;
+  `all_components_without_info` has only required information
+- The FSCT3 dependency relationship check is rule `BOM-FSCT2024-COMP-006` (FSCT
+  3rd ed. §2.2.2.6 "Relationship"). `BOM-FSCT2024-META-005` is removed: §2.2.1
+  "SBOM Meta-Information" has four attributes. The check, its label and its JSON
+  key are the same
 - "Dependency relationships provided?" counts `hasOptionalComponent` (SPDX 2
   `OPTIONAL_COMPONENT_OF`) as a dependency relationship, like `contains`; see
   Q6 in `FAQ.md` ([#505])
+- Rule slugs in `rules/ntia.yaml` and `rules/fsct3.yaml` follow the BOM
+  vocabulary 0.3.0-dev (<https://w3id.org/bom/>): `<spec>-<term>-missing`,
+  e.g. `fsct3-supplier-name-missing` is now `fsct3-component-supplier-missing`.
+  No report shows a slug yet
 - The FSCT3 compliance standard id is `fsct3`, the id of its rule spec:
   `--comply fsct3`, `SbomChecker(compliance="fsct3")`, and
   `complianceStandard` in the JSON report, which was `fsct3-min` ([#519])
