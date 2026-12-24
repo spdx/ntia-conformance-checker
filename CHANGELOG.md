@@ -30,13 +30,13 @@ and this project adheres to [Semantic Versioning][semver].
   `recommended` or `aspirational`; FSCT 3rd ed. §2.2 "Baseline Attributes").
   A level that the standard does not have is an error (exit code 2). Reports
   state the level if it is not the default, 0; JSON has it as `maturityLevel`.
-  All current rules are at level 0
+  All current rules are at level 0, and a report for a higher level says so
 - `RuleBasedChecker.rule_results()` gives the outcome of every rule of the
   standard (`present`, `missing`, `not-applicable` or `out-of-scope`) with its
   findings. JSON reports for `ntia` and `fsct3` list them in `ruleResults`
 - `sbom_specs` in a rule file limits a standard to some SBOM specifications,
-  e.g. `[spdx3]`; on others its rules are `not-applicable` and the SBOM is not
-  conformant
+  e.g. `[spdx3]`; on others its rules are `not-applicable`, the SBOM is not
+  conformant, and the report says why
 
 ### Changed
 
@@ -44,7 +44,8 @@ and this project adheres to [Semantic Versioning][semver].
   `rules/ntia.yaml` and `rules/fsct3.yaml` through `RuleBasedChecker`.
   Verdicts and reports are unchanged. A wrong compliance id is now reported
   before the file is read
-- Rule ids of rule files follow the SBOM requirements ontology, e.g.
+- Rule ids of rule files follow the BOM requirements ontology
+  (<https://w3id.org/bom>), e.g.
   `BOM-NTIA2021-DF-001` and `BOM-FSCT2024-COMP-001`. A rule file sets the
   prefix with `rule_prefix`; without it the id starts with `SBOM-<ID>`
 - "Dependency relationships provided?" counts `hasOptionalComponent` (SPDX 2

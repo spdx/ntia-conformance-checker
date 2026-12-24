@@ -179,6 +179,11 @@ sbomcheck sbom.spdx --output json
 With `--output-file`, the JSON is
 [RFC 8785](https://www.rfc-editor.org/rfc/rfc8785) canonical.
 
+For `ntia` and `fsct3`, `ruleResults` in the JSON lists every rule of the
+standard with its outcome: `present`, `missing` (with what is missing),
+`not-applicable` (the standard does not cover the SBOM's specification) or
+`out-of-scope` (the rule is not checked, or is above the maturity level).
+
 To analyze an SPDX 3 JSON file, run:
 
 ```bash

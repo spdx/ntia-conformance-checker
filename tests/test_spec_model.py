@@ -35,7 +35,7 @@ from ntia_conformance_checker.spec_loader import (
 )
 
 _RULES_DIR = Path(registry.__file__).parent / "rules"
-# Rule ids of the SBOM requirements ontology, the source of truth for them
+# Rule ids of the BOM requirements ontology, the source of truth for them
 _ONTOLOGY = Path(__file__).parent / "data" / "ontology_rules.json"
 
 if TYPE_CHECKING:
@@ -518,9 +518,9 @@ def test_shipped_catalogue_is_pinned(spec_id: str) -> None:
 @pytest.mark.parametrize("spec_id", ["ntia", "fsct3"])
 def test_rule_ids_are_in_the_ontology_snapshot(spec_id: str) -> None:
     spec = get_spec(spec_id)
-    ids = {spec.rule_id(r) for r in spec.rules if r.status != "tbd"}
-    known = set(json.loads(_ONTOLOGY.read_text(encoding="utf-8"))[spec_id])
-    assert ids and not ids - known
+    ids = [spec.rule_id(r) for r in spec.rules if r.status != "tbd"]
+    known = json.loads(_ONTOLOGY.read_text(encoding="utf-8"))[spec_id]
+    assert sorted(ids) == sorted(known)
 
 
 @pytest.mark.parametrize(

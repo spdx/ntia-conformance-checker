@@ -1,5 +1,5 @@
 {
- "_source": "https://bact.github.io/bom/ (bom 0.2.0, 2026-10-16): ntia2021 0.1.0 / fsct2024 0.1.0, fetched 2026-10-27; regenerate when the ontology changes",
+ "_source": "https://w3id.org/bom (bom 0.2.0, 2026-10-16): https://bact.github.io/bom/req/ntia2021/ 0.1.0 and https://bact.github.io/bom/req/fsct2024/ 0.1.0, fetched 2026-10-27; regenerate when the ontology changes",
  "ntia": [
   "BOM-NTIA2021-DF-001",
   "BOM-NTIA2021-DF-002",
