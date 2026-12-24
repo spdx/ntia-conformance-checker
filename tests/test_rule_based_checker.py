@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -32,16 +33,23 @@ SPDX3 = "spdx3/no_elements_missing.json"
 NO_SUPPLIER = "spdx3/missing_supplier_name.json"
 
 
-def _rule(element_id: str, provision: Provision = "requirement") -> SpecRule:
+def _rule(
+    element_id: str,
+    provision: Provision = "requirement",
+    *,
+    maturity: int = 0,
+    number: int = 1,
+) -> SpecRule:
     """A presence rule with the element id as its label."""
     scope = "component" if element_id in COMPONENT_ELEMENT_IDS else "document"
     return SpecRule(
-        number=1,
+        number=number,
         slug="demo-missing",
         spec_category="c",
         element_id=element_id,
         competency_question=element_id,
         provision=provision,
+        maturity=maturity,
         probe=ProbeRef(
             name=f"require_{scope}_attribute", params={"attribute": element_id}
         ),
@@ -133,6 +141,80 @@ def test_only_active_baseline_rules_are_evaluated() -> None:
     assert not checker.table_elements
     assert not checker.all_components_without_info
     assert checker.compliant
+
+
+# Id of a supported standard, as the text and HTML reports need one.
+LEVELS = replace(
+    _spec(
+        _rule("name"),
+        _rule("supplier", maturity=1, number=2),
+        _rule("sbom_type", "recommendation", maturity=1, number=3),
+    ),
+    id="fsct3",
+)
+
+
+@pytest.mark.parametrize(
+    ("maturity", "level", "rows", "missing", "compliant"),
+    [
+        (0, 0, ["name"], [], True),
+        ("base", 0, ["name"], [], True),
+        (1, 1, ["name", "supplier", "sbom_type"], ["supplier"], False),
+        ("1", 1, ["name", "supplier", "sbom_type"], ["supplier"], False),
+        ("deep", 1, ["name", "supplier", "sbom_type"], ["supplier"], False),
+    ],
+)
+def test_maturity_level(  # pylint: disable=too-many-arguments,too-many-positional-arguments
+    capsys: pytest.CaptureFixture[str],
+    maturity: int | str,
+    level: int,
+    rows: list[str],
+    missing: list[str],
+    compliant: bool,
+) -> None:
+    """Rules up to the level count; reports state a level above the baseline."""
+    checker = RuleBasedChecker(
+        str(DATA / NO_SUPPLIER),
+        compliance=LEVELS,
+        sbom_spec="spdx3",
+        maturity=maturity,
+    )
+    assert checker.maturity == level
+    assert [label for label, _ in checker.table_elements] == rows
+    assert len(checker.rule_findings()) == len(rows)
+    assert [name for name, _ in checker.all_components_without_info] == missing
+    assert checker.compliant is compliant
+
+    checker.print_table_output()
+    text, html, result = (
+        capsys.readouterr().out,
+        checker.output_html(),
+        checker.output_json(),
+    )
+    assert ("Maturity level: 1 (deep)\n" in text) is (level == 1)
+    assert ("Maturity level: 1 (deep)</p>" in html) is (level == 1)
+    assert ("Maturity level" in text + html) is (level == 1)
+    assert result.get("maturityLevel") == (level or None)
+    assert result["isConformant"] is compliant
+
+
+def test_advisory_rule_above_baseline_does_not_block() -> None:
+    """A recommendation at a higher level is reported but does not block."""
+    checker = RuleBasedChecker(
+        str(DATA / NO_SUPPLIER),
+        compliance=_spec(_rule("supplier", "recommendation", maturity=1)),
+        sbom_spec="spdx3",
+        maturity=1,
+    )
+    assert checker.table_elements == [("supplier", False)]
+    assert checker.compliant
+
+
+@pytest.mark.parametrize("maturity", [-1, 2, "2", "Deep", "", True])
+def test_unknown_maturity_level(maturity: int | str) -> None:
+    """A level that the spec does not declare is an error."""
+    with pytest.raises(ValueError, match=r"choose from 0 \(base\), 1 \(deep\)$"):
+        RuleBasedChecker("not-read.json", compliance=LEVELS, maturity=maturity)
 
 
 NO_PROBE = SpecRule(number=1, slug="demo-a", spec_category="c")

@@ -129,6 +129,8 @@ options:
                         SBOM specification of the input file; see below for details [default: spdx2]
   -c, --comply {bsi,fsct3,fsct3-min,ntia}
                         Compliance standards to check against; see below for details [default: ntia]
+  -m, --mature LEVEL    Maturity level of the compliance standard to check up to, as a number or an id; 0 is the
+                        baseline [default: 0]
   -k, --skip-validation
                         Skip validation
   -r, --output TYPE     Report output type; see below for details [default: print]
@@ -183,6 +185,20 @@ To analyze an SPDX 3 JSON file, run:
 sbomcheck sbom.json --sbom-spec spdx3
 ```
 
+To check up to a maturity level of the compliance standard, give its number or
+id with `--mature`:
+
+```bash
+sbomcheck sbom.json --comply fsct3 --mature recommended
+```
+
+`fsct3` has three levels (FSCT 3rd ed. §2.2 "Baseline Attributes"): `0`
+(`minimum`, the default), `1` (`recommended`) and `2` (`aspirational`). An SBOM
+conforms at a level if it meets every requirement up to that level. All FSCT3
+checks are currently at level 0, so the higher levels give the same result.
+`bsi` and `ntia` have only level 0. The report states the level when it is not
+the default.
+
 Use `-h` for help:
 
 ```bash
@@ -195,7 +211,8 @@ sbomcheck -h
 - `1`: the SBOM does not conform or cannot be parsed (the report says why),
   or the file cannot be found or its SPDX version cannot be detected (an
   error is logged, with no report).
-- `2`: a usage error, or a report file (`--output-file`) that cannot be
+- `2`: a usage error, a maturity level that the compliance standard does not
+  have (the file is not read), or a report file (`--output-file`) that cannot be
   written.
 
 ## Usage as a library

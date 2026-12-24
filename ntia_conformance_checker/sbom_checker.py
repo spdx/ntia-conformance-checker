@@ -12,6 +12,7 @@ from ntia_conformance_checker.bsi_checker import BSIChecker
 
 from .base_checker import BaseChecker
 from .constants import SUPPORTED_SBOM_SPECS, resolve_compliance_standard
+from .registry import resolve_maturity
 
 
 @final
@@ -42,12 +43,13 @@ class SbomChecker(BaseChecker):
     # among checkers of different compliance standards are moved to
     # .base_checker.BaseChecker.
 
-    def __new__(
+    def __new__(  # pylint: disable=too-many-arguments,too-many-positional-arguments
         cls,
         file: str,
         validate: bool = True,
         compliance: str = "ntia",
         sbom_spec: str = "spdx2",
+        maturity: int | str = 0,
     ) -> Any:
         """
         Returns an instance of a specific compliance checker.
@@ -57,28 +59,40 @@ class SbomChecker(BaseChecker):
             validate (bool): Whether to validate the file.
             compliance (str): The compliance standard to be used. Defaults to "ntia".
             sbom_spec (str): The SBOM specification to be used. Defaults to "spdx2".
+            maturity (int | str): The ordinal or the id of the highest maturity
+                level of the standard to check. Defaults to 0, the baseline.
 
         Returns:
             BaseChecker: An instance of a specific compliance checker.
+
+        Raises:
+            ValueError: If ``sbom_spec`` or ``compliance`` is not supported, or
+                the compliance standard does not have the maturity level.
         """
         if sbom_spec not in SUPPORTED_SBOM_SPECS:
             raise ValueError(f"Unsupported SBOM specification: {sbom_spec}")
 
-        compliance = resolve_compliance_standard(compliance, stacklevel=2)
+        standard = resolve_compliance_standard(compliance, stacklevel=2)
 
-        if compliance == "ntia":
+        if standard == "ntia":
             # pylint: disable=import-outside-toplevel
             from .ntia_checker import NTIAChecker
 
-            return NTIAChecker(file, validate, sbom_spec=sbom_spec)
+            return NTIAChecker(file, validate, sbom_spec=sbom_spec, maturity=maturity)
 
-        if compliance == "fsct3":
+        if standard == "fsct3":
             # pylint: disable=import-outside-toplevel
             from .fsct_checker import FSCT3Checker
 
-            return FSCT3Checker(file, validate, sbom_spec=sbom_spec)
+            return FSCT3Checker(
+                file,
+                validate,
+                sbom_spec=sbom_spec,
+                maturity=resolve_maturity(compliance, maturity),
+            )
 
-        if compliance == "bsi":
+        if standard == "bsi":
+            resolve_maturity(compliance, maturity)
             return BSIChecker(file, validate, sbom_spec=sbom_spec)
 
         raise ValueError(f"Unknown compliance standard: {compliance}")

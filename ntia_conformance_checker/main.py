@@ -11,6 +11,7 @@ import sys
 
 from .cli_utils import get_parsed_args, get_sbom_spec, print_output
 from .constants import DEPRECATED_COMPLIANCE_STANDARDS
+from .registry import resolve_maturity
 from .sbom_checker import SbomChecker
 
 
@@ -37,6 +38,12 @@ def main() -> None:
     # Reports show extra detail (per-component misses) at -v or higher.
     verbose = log_level <= logging.INFO
 
+    try:
+        maturity = resolve_maturity(args.comply, args.maturity)
+    except ValueError as exc:
+        logging.error("%s", exc)
+        sys.exit(2)
+
     if args.comply in DEPRECATED_COMPLIANCE_STANDARDS:
         replacement = DEPRECATED_COMPLIANCE_STANDARDS[args.comply]
         logging.warning(
@@ -47,6 +54,7 @@ def main() -> None:
     logging.debug("Checking SBOM: %s", args.file)
     logging.debug("SBOM specification: %s", args.sbom_spec)
     logging.debug("Compliance standard: %s", args.comply)
+    logging.debug("Maturity level: %d", maturity)
     logging.debug(
         "SPDX validation: %s", "enabled" if not args.skip_validation else "disabled"
     )
@@ -60,6 +68,7 @@ def main() -> None:
         validate=not args.skip_validation,
         compliance=args.comply,
         sbom_spec=detected_sbom_spec,
+        maturity=maturity,
     )
 
     logging.debug("Parsing: %s", "OK" if not sbom.parsing_errors else "Failed")

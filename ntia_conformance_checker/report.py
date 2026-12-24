@@ -41,6 +41,7 @@ class ReportContext:
     missing_element_ids: set[str] | None = None
     floating_component_ids: set[str] | None = None
     components_evaluated: bool = True
+    maturity: str = ""  # Maturity level to state; empty to state none
 
 
 _NOT_EVALUATED = (
@@ -307,6 +308,8 @@ def report_text(
         f"{SUPPORTED_COMPLIANCE_STANDARDS_DESC[rc.compliance_standard]}"
         " Conformance Results\n"
     )
+    if rc.maturity:
+        report.append(f"Maturity level: {rc.maturity}\n")
     report.append(f"Conformant: {rc.compliant}\n")
     report.extend(_requirements_text(rc))
 
@@ -425,6 +428,11 @@ def report_html(
         f"{SUPPORTED_COMPLIANCE_STANDARDS_DESC[rc.compliance_standard]}"
         " Conformance Results</h2>"
     )
+    if rc.maturity:
+        report.append(
+            f"<p class='conformance-res-maturity'>Maturity level: "
+            f"{_esc(rc.maturity)}</p>"
+        )
     report.append(f"<h3 class='conformance-res-status'>Conformant: {rc.compliant}</h3>")
 
     report.extend(_requirements_html(rc))
