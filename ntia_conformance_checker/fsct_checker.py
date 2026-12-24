@@ -101,6 +101,9 @@ class FSCT3Checker(BaseChecker):
                 self.doc_author,
                 self.doc_timestamp,
                 self.dependency_relationships,
+                # FSCT 3rd ed. §2.2.1.3 "Type" calls the type optional ("an
+                # aspirational goal"); it is required here, for every SBOM
+                # (stricter, see README).
                 bool(self.sbom_gen_context),
                 self._all_provided(self.components_without_names),
                 self._all_provided(self.components_without_versions),

@@ -38,6 +38,9 @@ and this project adheres to [Semantic Versioning][semver].
 - SPDX 3 SBOM type (FSCT3 "SBOM generation context") is read from the root
   that is an `Sbom`, not only from the first root; a document may have
   several roots ([#507])
+- When an SPDX 3 document has several roots that are an `Sbom`, the SBOM type
+  is checked on each of them, and "SBOM generation context (SBOM type)
+  provided?" is true only when every `Sbom` has a type ([#509])
 - `--comply bsi`: a source code URI must be an external reference of type
   `sourceArtifact` with a locator, as BSI TR-03183-2 v2.1.0 §8.2 Table 11
   "Source code URI" maps it; any other external reference no longer counts
@@ -50,6 +53,7 @@ and this project adheres to [Semantic Versioning][semver].
 [#505]: https://github.com/spdx/ntia-conformance-checker/pull/505
 [#506]: https://github.com/spdx/ntia-conformance-checker/pull/506
 [#507]: https://github.com/spdx/ntia-conformance-checker/pull/507
+[#509]: https://github.com/spdx/ntia-conformance-checker/pull/509
 [#515]: https://github.com/spdx/ntia-conformance-checker/pull/515
 [#517]: https://github.com/spdx/ntia-conformance-checker/issues/517
 
