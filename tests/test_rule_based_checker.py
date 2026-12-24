@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 from dataclasses import replace
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, get_args
 
 import pytest
 
@@ -33,6 +33,7 @@ from ntia_conformance_checker.spec import (
 if TYPE_CHECKING:
     from collections.abc import Callable
 
+NOT_REQUIRED = " (recommended, not required)"
 DATA = Path(__file__).parent / "data"
 SPDX2 = "no_elements_missing/SPDXJSONExample-v2.3.spdx.json"
 SPDX3 = "spdx3/no_elements_missing.json"
@@ -226,6 +227,15 @@ def test_strongest_provision_decides_the_list(
     checker = _check(NO_SUPPLIER, _spec(*rules))
     assert bool(checker.all_components_without_info) is required
     assert bool(checker.components_without_advisory_info) is advisory
+
+
+def test_only_a_recommendation_is_marked() -> None:
+    """A failed requirement or permission is not shown as a recommendation."""
+    provisions = get_args(Provision)
+    rules = [_rule("supplier", p, number=n) for n, p in enumerate(provisions, 1)]
+    checker = _check(NO_SUPPLIER, _spec(*rules))
+    marked = checker._advisory_rows  # pylint: disable=protected-access
+    assert marked == {provisions.index("recommendation")}
 
 
 def test_advisory_rule_above_baseline_does_not_block() -> None:
@@ -567,7 +577,6 @@ def _blank_identifier(sbom: dict[str, Any]) -> None:
     sbom["packages"].append(package)
 
 
-NOT_REQUIRED = " (recommended, not required)"
 REQUIRED_LIST = "Missing required information in these components:"
 ADVISORY_LIST = "Missing recommended information in these components:"
 
