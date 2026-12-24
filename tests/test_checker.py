@@ -68,7 +68,7 @@ def test_sbomchecker_ntia_no_errors(test_file: str) -> None:
 
 @pytest.mark.parametrize("test_file", test_files)
 def test_sbomchecker_fsct3_no_errors(test_file: str) -> None:
-    sbom = sbom_checker.SbomChecker(test_file, compliance="fsct3-min")
+    sbom = sbom_checker.SbomChecker(test_file, compliance="fsct3")
     assert sbom.file == test_file
     assert sbom.doc_version
     assert sbom.doc_author
@@ -371,7 +371,7 @@ def test_sbomchecker_spdx3_no_elements_missing() -> None:
 def test_sbomchecker_fsct3_spdx3_no_elements_missing() -> None:
     test_file = Path(__file__).parent / "data" / "spdx3" / "no_elements_missing.json"
     sbom = sbom_checker.SbomChecker(
-        str(test_file), sbom_spec="spdx3", compliance="fsct3-min"
+        str(test_file), sbom_spec="spdx3", compliance="fsct3"
     )
     assert sbom.doc is not None
     assert isinstance(sbom.doc, spdx3.SHACLObjectSet)
@@ -533,7 +533,7 @@ def test_sbomchecker_fsct3_output_html() -> None:
     filepath = os.path.join(
         os.path.dirname(__file__), "data", "other_tests", "SPDXSBOMExample.spdx.yml"
     )
-    sbom = sbom_checker.SbomChecker(filepath, compliance="fsct3-min")
+    sbom = sbom_checker.SbomChecker(filepath, compliance="fsct3")
 
     got = sbom.output_html()
     expected = (

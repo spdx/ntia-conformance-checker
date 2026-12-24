@@ -11,7 +11,7 @@ from typing import Any, final
 from ntia_conformance_checker.bsi_checker import BSIChecker
 
 from .base_checker import BaseChecker
-from .constants import SUPPORTED_SBOM_SPECS
+from .constants import SUPPORTED_SBOM_SPECS, resolve_compliance_standard
 
 
 @final
@@ -29,8 +29,10 @@ class SbomChecker(BaseChecker):
 
     - **"ntia" (default)**, returns an instance of NTIAChecker
       - NTIAChecker has the same behavior as the original SbomChecker
-    - **"fsct3-min"**, returns an instance of FSCT3Checker
+    - **"fsct3"**, returns an instance of FSCT3Checker
       - FSCT3Checker is a checker for FSCT 3rd Edition Baseline Attributes
+      - "fsct3-min" is a deprecated alias of "fsct3"
+    - **"bsi"**, returns an instance of BSIChecker
 
     If "compliance" is not recognized, SbomChecker raises a ValueError.
     """
@@ -62,13 +64,15 @@ class SbomChecker(BaseChecker):
         if sbom_spec not in SUPPORTED_SBOM_SPECS:
             raise ValueError(f"Unsupported SBOM specification: {sbom_spec}")
 
+        compliance = resolve_compliance_standard(compliance, stacklevel=2)
+
         if compliance == "ntia":
             # pylint: disable=import-outside-toplevel
             from .ntia_checker import NTIAChecker
 
             return NTIAChecker(file, validate, sbom_spec=sbom_spec)
 
-        if compliance.startswith("fsct3"):
+        if compliance == "fsct3":
             # pylint: disable=import-outside-toplevel
             from .fsct_checker import FSCT3Checker
 

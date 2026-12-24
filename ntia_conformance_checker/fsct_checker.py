@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 from .base_checker import BaseChecker
+from .constants import resolve_compliance_standard
 
 
 class FSCT3Checker(BaseChecker):
@@ -38,7 +39,7 @@ class FSCT3Checker(BaseChecker):
         self,
         file: str,
         validate: bool = True,
-        compliance: str = "fsct3-min",
+        compliance: str = "fsct3",
         sbom_spec: str = "spdx2",
     ) -> None:
         """
@@ -50,11 +51,12 @@ class FSCT3Checker(BaseChecker):
             compliance (str): The compliance standard to be used.
             sbom_spec (str): The SBOM specification to be used.
         """
+        compliance = resolve_compliance_standard(compliance, stacklevel=2)
         super().__init__(
             file=file, validate=validate, compliance=compliance, sbom_spec=sbom_spec
         )
 
-        if compliance not in {"fsct3-min"}:
+        if compliance not in {"fsct3"}:
             raise ValueError("Only FSCTv3 Minimum Expected compliance is supported.")
 
         if self.doc:

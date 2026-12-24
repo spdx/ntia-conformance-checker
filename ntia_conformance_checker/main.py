@@ -10,6 +10,7 @@ import logging
 import sys
 
 from .cli_utils import get_parsed_args, get_sbom_spec, print_output
+from .constants import DEPRECATED_COMPLIANCE_STANDARDS
 from .sbom_checker import SbomChecker
 
 
@@ -35,6 +36,13 @@ def main() -> None:
 
     # Reports show extra detail (per-component misses) at -v or higher.
     verbose = log_level <= logging.INFO
+
+    if args.comply in DEPRECATED_COMPLIANCE_STANDARDS:
+        replacement = DEPRECATED_COMPLIANCE_STANDARDS[args.comply]
+        logging.warning(
+            "Compliance standard %r is deprecated; use %r", args.comply, replacement
+        )
+        args.comply = replacement
 
     logging.debug("Checking SBOM: %s", args.file)
     logging.debug("SBOM specification: %s", args.sbom_spec)
