@@ -21,6 +21,9 @@ and this project adheres to [Semantic Versioning][semver].
   `BaseChecker.document_has(element_id)` give a checker's results by the
   element ids that rules use, so every checker can be read by rule probes
   (`probes.CheckerProtocol`). No check or report changes ([#520])
+- `RuleBasedChecker`, a checker whose requirements and verdict come from a
+  declarative spec (`rules/*.yaml` or a `Spec`), evaluated at the baseline
+  maturity level. The command line and `SbomChecker` do not use it yet
 
 ### Changed
 
