@@ -30,7 +30,7 @@ and this project adheres to [Semantic Versioning][semver].
   `recommended` or `aspirational`; FSCT 3rd ed. §2.2 "Baseline Attributes").
   A level that the standard does not have is an error (exit code 2). Reports
   state the level if it is not the default, 0; JSON has it as `maturityLevel`.
-  All current rules are at level 0
+  All current rules are at level 0, and a report for a higher level says so
 
 ### Changed
 
