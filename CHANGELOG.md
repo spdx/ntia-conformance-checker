@@ -34,7 +34,7 @@ and this project adheres to [Semantic Versioning][semver].
 - Rule slugs in `rules/ntia.yaml` and `rules/fsct3.yaml` follow the BOM
   vocabulary 0.3.0-dev (<https://w3id.org/bom/>): `<spec>-<term>-missing`,
   e.g. `fsct3-supplier-name-missing` is now `fsct3-component-supplier-missing`.
-  No report shows a slug yet
+  No report shows a slug yet ([#532])
 
 ### Fixed
 
@@ -68,6 +68,7 @@ and this project adheres to [Semantic Versioning][semver].
 [#517]: https://github.com/spdx/ntia-conformance-checker/issues/517
 [#520]: https://github.com/spdx/ntia-conformance-checker/pull/520
 [#524]: https://github.com/spdx/ntia-conformance-checker/pull/524
+[#532]: https://github.com/spdx/ntia-conformance-checker/pull/532
 
 ## [6.1.1] - 2026-11-27
 
