@@ -269,6 +269,11 @@ def _with(extra: str) -> str:  # _GOOD with extra keys on its rule
 _TWO_LEVELS = "maturity_levels:\n  - {level: 0, id: a}\n  - {level: 1, id: b}\n"
 _REJECTED = {
     # enums / references
+    "unknown sbom_specs": _GOOD.replace("id: demo", "id: demo\n  sbom_specs: [spdx4]"),
+    "duplicate sbom_specs": _GOOD.replace(
+        "id: demo", "id: demo\n  sbom_specs: [spdx3, spdx3]"
+    ),
+    "sbom_specs scalar": _GOOD.replace("id: demo", "id: demo\n  sbom_specs: spdx3"),
     "bad provision": _with("provision: shall"),
     "bad status": _with("status: enabled"),
     "undeclared maturity": _with("maturity: 1"),
@@ -516,6 +521,24 @@ def test_rule_ids_are_in_the_ontology_snapshot(spec_id: str) -> None:
     ids = {spec.rule_id(r) for r in spec.rules if r.status != "tbd"}
     known = set(json.loads(_ONTOLOGY.read_text(encoding="utf-8"))[spec_id])
     assert ids and not ids - known
+
+
+@pytest.mark.parametrize(
+    ("extra", "expected", "covers_spdx2"),
+    [
+        ("", (), True),
+        ("\n  sbom_specs: []", (), True),
+        ("\n  sbom_specs: [spdx3]", ("spdx3",), False),
+        ("\n  sbom_specs: [spdx3, spdx2]", ("spdx3", "spdx2"), True),
+    ],
+)
+def test_loader_sbom_specs(
+    tmp_path: Path, extra: str, expected: tuple[str, ...], covers_spdx2: bool
+) -> None:
+    s = load_spec(_write(tmp_path, _GOOD.replace("id: demo", f"id: demo{extra}")))
+    assert s.sbom_specs == expected
+    assert s.covers_sbom_spec("spdx2") is covers_spdx2
+    assert s.covers_sbom_spec("spdx3")
 
 
 def test_loader_rule_prefix(tmp_path: Path) -> None:

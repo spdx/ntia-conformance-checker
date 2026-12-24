@@ -14,6 +14,7 @@ the schema:
         id: ntia                                 # machine id; lowercase, hyphen-free
         rule_prefix: BOM-NTIA2021                # optional; default SBOM-<ID>
         title: 2021 NTIA SBOM Minimum Elements
+        sbom_specs: [spdx2, spdx3]               # optional; default any
         uri: https://...
         taxonomies:                              # output-format-agnostic names
             category: ntia-minimum-elements
@@ -54,6 +55,7 @@ from typing import Any, get_args, get_type_hints
 import yaml
 
 from . import probes
+from .constants import SUPPORTED_SBOM_SPECS
 from .model import ELEMENT_IDS
 from .spec import (
     DEFAULT_MATURITY_LEVELS,
@@ -132,6 +134,9 @@ def load_spec(path: str | Path) -> Spec:
         )
 
     taxonomies = _build_taxonomies(spec_block.pop("taxonomies", None), yaml_path)
+    spec_block["sbom_specs"] = _build_sbom_specs(
+        spec_block.get("sbom_specs", []), yaml_path
+    )
     prefix = spec_block.get("rule_prefix", "")
     if not isinstance(prefix, str) or (
         prefix and not _RULE_PREFIX_RE.fullmatch(prefix)
@@ -430,6 +435,32 @@ def _check_probe_attribute(probe: ProbeRef, element_id: str, path: Path) -> None
             f"{path}: rule element_id {element_id!r} differs from its probe "
             f"attribute {attr!r}"
         )
+
+
+def _build_sbom_specs(raw: Any, path: Path) -> tuple[str, ...]:
+    """
+    Validate the spec's ``sbom_specs`` list.
+
+    Args:
+        raw: The YAML value; an empty list means any SBOM specification.
+        path: The YAML file, for error messages.
+
+    Returns:
+        tuple[str, ...]: The SBOM specification ids, as listed.
+
+    Raises:
+        SpecLoadError: If ``raw`` is not a list of distinct supported ids.
+    """
+    if not isinstance(raw, list) or not all(
+        isinstance(v, str) and v in SUPPORTED_SBOM_SPECS for v in raw
+    ):
+        raise SpecLoadError(
+            f"{path}: spec sbom_specs must be a list drawn from "
+            f"{sorted(SUPPORTED_SBOM_SPECS)!r}; got {raw!r}"
+        )
+    if len(set(raw)) != len(raw):
+        raise SpecLoadError(f"{path}: spec sbom_specs has duplicates: {raw!r}")
+    return tuple(raw)
 
 
 def _build_taxonomies(raw: Any, path: Path) -> SpecTaxonomies:

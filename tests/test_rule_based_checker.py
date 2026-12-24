@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -206,6 +207,110 @@ def test_verdict_gates(  # pylint: disable=too-many-arguments,too-many-positiona
     )
     assert checker.table_elements == [(element_id, passes)]
     assert checker.compliant is compliant
+
+
+MISSING = "missing"
+# (outcome, notes of the findings)
+PRESENT: tuple[str, list[str]] = ("present", [])
+NOT_APPLICABLE: tuple[str, list[str]] = ("not-applicable", [])
+OUT_OF_SCOPE: tuple[str, list[str]] = ("out-of-scope", [])
+UNPARSED = (MISSING, ["The SBOM could not be parsed."])
+NOT_EVALUATED = (
+    MISSING,
+    ["No component is reachable from the SBOM root, so none was evaluated."],
+)
+
+
+@pytest.mark.parametrize(
+    ("path", "edit", "sbom_specs", "supplier", "author", "compliant"),
+    [
+        (SPDX3, None, (), PRESENT, PRESENT, True),
+        (SPDX3, None, ("spdx3",), PRESENT, PRESENT, True),
+        (NO_SUPPLIER, None, (), (MISSING, [""]), PRESENT, False),
+        (SPDX3, _empty_root, (), NOT_EVALUATED, PRESENT, False),
+        (SPDX2, None, ("spdx3",), NOT_APPLICABLE, NOT_APPLICABLE, False),
+        (SPDX2, dict.clear, ("spdx3",), UNPARSED, UNPARSED, False),
+        (SPDX3, dict.clear, (), UNPARSED, UNPARSED, False),
+    ],
+)
+def test_rule_outcomes(  # pylint: disable=too-many-arguments,too-many-positional-arguments
+    tmp_path: Path,
+    path: str,
+    edit: Callable[[dict[str, Any]], None] | None,
+    sbom_specs: tuple[str, ...],
+    supplier: tuple[str, list[str]],
+    author: tuple[str, list[str]],
+    compliant: bool,
+) -> None:
+    """Every rule has an outcome, in spec order, and the JSON report lists it."""
+    sbom = json.loads((DATA / path).read_text(encoding="utf-8"))
+    if edit:
+        edit(sbom)
+    file = tmp_path / "sbom.json"
+    file.write_text(json.dumps(sbom), encoding="utf-8")
+    rules = (
+        replace(_rule("name"), number=5, maturity=1),
+        replace(_rule("supplier"), number=4),
+        SpecRule(number=3, slug="demo-c", spec_category="c", status="catalogue-only"),
+        replace(_rule("author"), number=2),
+        SpecRule(number=1, slug="demo-a", spec_category="c", status="tbd"),
+    )
+    spec = replace(_spec(*rules), sbom_specs=sbom_specs)
+    checker = RuleBasedChecker(str(file), False, spec, _sbom_spec(path))
+
+    results = checker.rule_results()
+    assert [
+        (rule_id[-1], r.outcome, [f.note for f in r.findings])
+        for rule_id, r in results.items()
+    ] == [
+        ("5", *OUT_OF_SCOPE),
+        ("4", *supplier),
+        ("3", *OUT_OF_SCOPE),
+        ("2", *author),
+        ("1", *OUT_OF_SCOPE),
+    ]
+    assert checker.compliant is compliant
+    assert checker.table_elements == [
+        (element_id, outcome == "present")
+        for element_id, (outcome, _) in (("supplier", supplier), ("author", author))
+        if outcome != "not-applicable"
+    ]
+    assert checker.rule_findings() == {
+        rule_id: list(r.findings)
+        for rule_id, r in results.items()
+        if r.outcome in ("present", "missing")
+    }
+    assert checker.output_json()["ruleResults"] == [
+        {
+            "id": rule_id,
+            "outcome": r.outcome,
+            "findings": [
+                {"id": f.component_id, "name": f.component_name, "note": f.note}
+                for f in r.findings
+            ],
+        }
+        for rule_id, r in results.items()
+    ]
+
+
+@pytest.mark.parametrize(
+    ("path", "standard", "compliant", "missing"),
+    [
+        (SPDX3, "ntia", True, []),
+        (SPDX3, "fsct3", True, []),
+        (NO_SUPPLIER, "ntia", False, ["BOM-NTIA2021-DF-001"]),
+        (SPDX2, "ntia", True, []),
+    ],
+)
+def test_standard_outcomes(
+    path: str, standard: str, compliant: bool, missing: list[str]
+) -> None:
+    """The shipped standards' verdicts agree with their rule outcomes."""
+    report = _check(path, standard).output_json()
+    assert report["isConformant"] is compliant
+    assert [
+        r["id"] for r in report["ruleResults"] if r["outcome"] == "missing"
+    ] == missing
 
 
 NTIA_ROWS = [

@@ -24,6 +24,12 @@ and this project adheres to [Semantic Versioning][semver].
 - `RuleBasedChecker`, a checker whose requirements and verdict come from a
   declarative spec (`rules/*.yaml` or a `Spec`), evaluated at the baseline
   maturity level
+- `RuleBasedChecker.rule_results()` gives the outcome of every rule of the
+  standard (`present`, `missing`, `not-applicable` or `out-of-scope`) with its
+  findings. JSON reports for `ntia` and `fsct3` list them in `ruleResults`
+- `sbom_specs` in a rule file limits a standard to some SBOM specifications,
+  e.g. `[spdx3]`; on others its rules are `not-applicable` and the SBOM is not
+  conformant
 
 ### Changed
 

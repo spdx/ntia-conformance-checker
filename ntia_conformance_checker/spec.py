@@ -354,6 +354,10 @@ class Spec:
     edition year, as in the SBOM requirements ontology).  Empty selects the
     default ``SBOM-<ID>`` form."""
 
+    sbom_specs: tuple[str, ...] = ()
+    """SBOM specifications (``"spdx2"``, ``"spdx3"``) the standard can be checked
+    on.  Empty means any.  On another specification no rule applies."""
+
     uri: str = ""
     """General documentation URL for the standard.  Used as the fallback
     when a :class:`SpecRule` does not provide its own ``spec_clause_uri``."""
@@ -491,6 +495,18 @@ class Spec:
             and r.provision == "requirement"
             and self._in_scope(r, target)
         )
+
+    def covers_sbom_spec(self, sbom_spec: str) -> bool:
+        """
+        Check if the standard can be checked on an SBOM specification.
+
+        Args:
+            sbom_spec: The SBOM specification, e.g. ``"spdx3"``.
+
+        Returns:
+            bool: True if :attr:`sbom_specs` is empty or lists ``sbom_spec``.
+        """
+        return not self.sbom_specs or sbom_spec in self.sbom_specs
 
     def emitted_rules(self) -> tuple[SpecRule, ...]:
         """Rules that appear in the SARIF catalogue (everything except TBD).

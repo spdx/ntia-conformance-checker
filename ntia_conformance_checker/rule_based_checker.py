@@ -6,12 +6,20 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from .base_checker import _COMPONENT_ELEMENT_ATTRS, BaseChecker
 from .constants import DEFAULT_SBOM_SPEC
-from .model import COMPONENT_ELEMENT_IDS, Finding
+from .model import COMPONENT_ELEMENT_IDS, Finding, RuleResult
 from .probes import lookup
 from .registry import get_spec
 from .spec import Spec, SpecRule
+
+_UNPARSED = Finding(component_id="document", note="The SBOM could not be parsed.")
+_NOT_EVALUATED = Finding(
+    component_id="document",
+    note="No component is reachable from the SBOM root, so none was evaluated.",
+)
 
 
 def _element_id(rule: SpecRule) -> str:
@@ -78,17 +86,17 @@ class RuleBasedChecker(BaseChecker):
             file=file, validate=validate, compliance=self._spec.id, sbom_spec=sbom_spec
         )
 
-        self._rule_findings = {
-            self._spec.rule_id(rule): self._evaluate(rule)
-            for rule in self._spec.active_rules(self._maturity)
+        self._rule_results = {
+            result.rule_id: result for result in map(self._result, self._spec.rules)
         }
         self.compliant = self.check_compliance()
         self.table_elements = [
             (
                 rule.competency_question or self._spec.rule_id(rule),
-                self._passes(rule),
+                self._result_of(rule).outcome == "present",
             )
             for rule in self._reported_rules()
+            if self._result_of(rule).outcome != "not-applicable"
         ]
 
     @property
@@ -96,18 +104,53 @@ class RuleBasedChecker(BaseChecker):
         """The spec that the checker evaluates."""
         return self._spec
 
+    def rule_results(self) -> dict[str, RuleResult]:
+        """
+        Retrieve the result of every rule of the spec.
+
+        Returns:
+            dict[str, RuleResult]: Rule id to its result, in spec order. A
+                ``missing`` rule has at least one finding.
+        """
+        return dict(self._rule_results)
+
     def rule_findings(self) -> dict[str, list[Finding]]:
         """
         Retrieve the findings of each evaluated rule.
 
-        No findings does not always mean that a rule passes: a component rule
-        has none, but fails, when no component was evaluated (see
-        ``components_evaluated``).
+        Returns:
+            dict[str, list[Finding]]: Rule id to its findings, in spec order;
+                an empty list if the rule passes. Rules that are
+                ``not-applicable`` or ``out-of-scope`` are left out.
+        """
+        return {
+            rule_id: list(result.findings)
+            for rule_id, result in self._rule_results.items()
+            if result.outcome in ("present", "missing")
+        }
+
+    def output_json(self) -> dict[str, Any]:
+        """
+        Create a JSON-serializable result dict.
 
         Returns:
-            dict[str, list[Finding]]: Rule id to its findings, in spec order.
+            dict[str, Any]: The report of :class:`BaseChecker`, plus
+                ``ruleResults``: the result of every rule, in spec order.
         """
-        return {rule_id: list(found) for rule_id, found in self._rule_findings.items()}
+        return {
+            **super().output_json(),
+            "ruleResults": [
+                {
+                    "id": result.rule_id,
+                    "outcome": result.outcome,
+                    "findings": [
+                        {"id": f.component_id, "name": f.component_name, "note": f.note}
+                        for f in result.findings
+                    ],
+                }
+                for result in self._rule_results.values()
+            ],
+        }
 
     def check_compliance(self) -> bool:
         """
@@ -115,14 +158,17 @@ class RuleBasedChecker(BaseChecker):
 
         Returns:
             bool: True if the document was parsed and is valid, every element
-                it refers to is defined, and every blocking rule passes.
+                it refers to is defined, the spec covers its SBOM
+                specification, and no blocking rule is ``missing``.
         """
         return (
             bool(self.doc)
             and not self.validation_messages
             and self._all_referenced_elements_defined()
+            and self._spec.covers_sbom_spec(self.sbom_spec)
             and all(
-                self._passes(rule) for rule in self._spec.blocking_rules(self._maturity)
+                self._result_of(rule).outcome != "missing"
+                for rule in self._spec.blocking_rules(self._maturity)
             )
         )
 
@@ -178,18 +224,46 @@ class RuleBasedChecker(BaseChecker):
         except (KeyError, ValueError) as err:
             raise ValueError(f"{where}: {err.args[0]}") from err
 
-    def _passes(self, rule: SpecRule) -> bool:
+    def _result(self, rule: SpecRule) -> RuleResult:
         """
-        Check if an evaluated rule passes.
+        Evaluate a rule, if it is in scope and applies to the SBOM.
 
         Args:
-            rule: An active rule of the spec.
+            rule: A rule of the spec.
 
         Returns:
-            bool: True if the rule has no findings and, for a rule on a
-                component element, components were evaluated.
+            RuleResult: The outcome of the rule, with findings if ``missing``.
+
+        Raises:
+            ValueError: If the checker cannot evaluate the rule.
         """
-        findings = self._rule_findings[self._spec.rule_id(rule)]
-        if _element_id(rule) in COMPONENT_ELEMENT_IDS:
-            return self._all_provided(findings)
-        return not findings
+        rule_id = self._spec.rule_id(rule)
+        if rule not in self._spec.active_rules(self._maturity):
+            return RuleResult(rule_id=rule_id, outcome="out-of-scope")
+        covered = self._spec.covers_sbom_spec(self.sbom_spec)
+        findings = tuple(self._evaluate(rule)) if covered else ()
+        if not self.doc:
+            findings = (_UNPARSED,)
+        elif not covered:
+            return RuleResult(rule_id=rule_id, outcome="not-applicable")
+        elif (
+            _element_id(rule) in COMPONENT_ELEMENT_IDS and not self.components_evaluated
+        ):
+            findings = (_NOT_EVALUATED,)
+        return RuleResult(
+            rule_id=rule_id,
+            outcome="missing" if findings else "present",
+            findings=findings,
+        )
+
+    def _result_of(self, rule: SpecRule) -> RuleResult:
+        """
+        Look up the result of a rule.
+
+        Args:
+            rule: A rule of the spec.
+
+        Returns:
+            RuleResult: The result computed when the checker was created.
+        """
+        return self._rule_results[self._spec.rule_id(rule)]
