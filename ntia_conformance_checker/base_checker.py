@@ -333,6 +333,12 @@ class BaseChecker(ABC):
         :meth:`document_has`; see
         :class:`~ntia_conformance_checker.probes.CheckerProtocol`.
 
+        An empty list does not always mean that every component has the
+        element: it is also empty when the file was not parsed or no
+        component was evaluated (see ``components_evaluated``). The lists
+        are the ones every checker shares; results a checker keeps under
+        other names, such as some of ``BSIChecker``, are not read.
+
         Args:
             element_id: A component element id; see
                 :data:`~ntia_conformance_checker.model.COMPONENT_ELEMENT_IDS`.

@@ -70,6 +70,21 @@ def test_accessors(path: str) -> None:
     assert {e for e in DOCUMENT_IDS if not checker.document_has(e)} == absent
 
 
+@pytest.mark.parametrize(
+    "content",
+    ["not an SBOM", '{"@context": "x", "@graph": []}'],
+    ids=["unparsed", "no component"],
+)
+def test_accessors_without_results(tmp_path: Path, content: str) -> None:
+    """With nothing evaluated, no component is listed and no element found."""
+    path = tmp_path / "sbom.json"
+    path.write_text(content, encoding="utf-8")
+    checker = FSCT3Checker(str(path), sbom_spec="spdx3")
+    assert not checker.components_evaluated
+    assert not any(checker.components_without(e) for e in COMPONENT_IDS)
+    assert not any(checker.document_has(e) for e in DOCUMENT_IDS)
+
+
 def test_components_without_is_a_copy() -> None:
     """Changing the result does not change the checker's own list."""
     checker = _checker("spdx3/missing_supplier_name.json")
