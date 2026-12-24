@@ -9,8 +9,14 @@ from pathlib import Path
 
 import pytest
 import rfc8785
+from spdx_tools.spdx.validation.validation_message import (
+    SpdxElementType,
+    ValidationContext,
+    ValidationMessage,
+)
 
 from ntia_conformance_checker.cli_utils import print_output
+from ntia_conformance_checker.report import get_validation_messages_json
 from ntia_conformance_checker.sbom_checker import SbomChecker
 
 SBOM_FILE = str(
@@ -51,3 +57,54 @@ def test_json_output_form(
     else:
         out = capsys.readouterr().out
         assert out == json.dumps(json.loads(out), indent=2, sort_keys=True) + "\n"
+
+
+def test_validation_message_context_unset_fields_are_null() -> None:
+    """Unset context fields serialize as JSON null, not the string "None"."""
+    messages = [ValidationMessage("missing element", ValidationContext())]
+    result = get_validation_messages_json(messages)
+    assert result == [
+        {
+            "message": "missing element",
+            "spdxId": None,
+            "parentId": None,
+            "elementType": None,
+        }
+    ]
+    assert '"spdxId": null' in json.dumps(result)
+
+
+def test_validation_message_context_element_type_uses_enum_name() -> None:
+    """An element type is reported by its plain enum name."""
+    messages = [
+        ValidationMessage(
+            "invalid package",
+            ValidationContext(
+                spdx_id="SPDXRef-A",
+                parent_id="SPDXRef-DOCUMENT",
+                element_type=SpdxElementType.PACKAGE,
+            ),
+        )
+    ]
+    assert get_validation_messages_json(messages) == [
+        {
+            "message": "invalid package",
+            "spdxId": "SPDXRef-A",
+            "parentId": "SPDXRef-DOCUMENT",
+            "elementType": "PACKAGE",
+        }
+    ]
+
+
+def test_validation_message_context_empty_values_are_null() -> None:
+    """Empty strings and empty lists count as unset context values."""
+    context = ValidationContext(spdx_id="", parent_id=[])  # type: ignore[arg-type]
+    result = get_validation_messages_json([ValidationMessage("bad", context)])
+    assert result == [
+        {
+            "message": "bad",
+            "spdxId": None,
+            "parentId": None,
+            "elementType": None,
+        }
+    ]
