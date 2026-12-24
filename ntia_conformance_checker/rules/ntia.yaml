@@ -99,7 +99,7 @@ rules:
   # ---- Data Fields (document-level) ------------------------------------
 
   - number: 5
-    slug: ntia-dependency-relationships-missing
+    slug: ntia-component-dependency-relationship-missing
     spec_category: data-fields
     spec_clause_number: IV
     spec_clause_name: Data Fields -- Dependency Relationship
