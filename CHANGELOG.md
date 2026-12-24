@@ -15,6 +15,13 @@ and this project adheres to [Semantic Versioning][semver].
 
 ## [Unreleased]
 
+### Added
+
+- `BaseChecker.components_without(element_id)` and
+  `BaseChecker.document_has(element_id)` give a checker's results by the
+  element ids that rules use, so every checker can be read by rule probes
+  (`probes.CheckerProtocol`). No check or report changes
+
 ### Changed
 
 - "Dependency relationships provided?" counts `hasOptionalComponent` (SPDX 2
