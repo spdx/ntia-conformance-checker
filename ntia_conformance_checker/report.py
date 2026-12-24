@@ -11,6 +11,7 @@ Some of the code here was originally in the BaseChecker class.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from enum import Enum
 from html import escape
 from typing import TYPE_CHECKING, Any
 
@@ -144,28 +145,39 @@ def get_validation_messages_html(
     return html
 
 
+def _json_context_value(value: object) -> str | None:
+    """Return a JSON-serializable context field, or None when unset."""
+    if value is None or value == "" or value == [] or value == ():
+        return None
+    if isinstance(value, Enum):
+        return str(value.name)
+    return str(value)
+
+
 def get_validation_messages_json(
     validation_messages: list[ValidationMessage],
-) -> list[dict[str, str]]:
+) -> list[dict[str, str | None]]:
     """Generates JSON-serializable list for validation messages and context details.
 
     Args:
         validation_messages (list[ValidationMessage]): List of validation messages.
 
     Returns:
-        list[dict[str, str]]: JSON-serializable representation of the validation messages.
+        list[dict[str, str | None]]: JSON-serializable representation of the validation messages.
     """
-    json_output: list[dict[str, str]] = []
+    json_output: list[dict[str, str | None]] = []
 
     for msg in validation_messages:
         if not getattr(msg, "validation_message", None):
             continue
-        val_msg = {"message": msg.validation_message}
+        val_msg: dict[str, str | None] = {"message": msg.validation_message}
         if getattr(msg, "context", None):
             ctx = msg.context
-            val_msg["spdxId"] = str(getattr(ctx, "spdx_id", ""))
-            val_msg["parentId"] = str(getattr(ctx, "parent_id", ""))
-            val_msg["elementType"] = str(getattr(ctx, "element_type", ""))
+            val_msg["spdxId"] = _json_context_value(getattr(ctx, "spdx_id", None))
+            val_msg["parentId"] = _json_context_value(getattr(ctx, "parent_id", None))
+            val_msg["elementType"] = _json_context_value(
+                getattr(ctx, "element_type", None)
+            )
         json_output.append(val_msg)
 
     return json_output
