@@ -36,7 +36,8 @@ and this project adheres to [Semantic Versioning][semver].
 
 - `NTIAChecker` and `FSCT3Checker` take their requirements from
   `rules/ntia.yaml` and `rules/fsct3.yaml` through `RuleBasedChecker`.
-  Verdicts and reports are unchanged
+  Verdicts and reports are unchanged. A wrong compliance id is now reported
+  before the file is read
 - "Dependency relationships provided?" counts `hasOptionalComponent` (SPDX 2
   `OPTIONAL_COMPONENT_OF`) as a dependency relationship, like `contains`; see
   Q6 in `FAQ.md` ([#505])

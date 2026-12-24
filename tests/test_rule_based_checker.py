@@ -221,6 +221,13 @@ NO_PROBE = SpecRule(number=1, slug="demo-a", spec_category="c")
 UNKNOWN_PROBE = SpecRule(
     number=1, slug="demo-a", spec_category="c", probe=ProbeRef(name="nope")
 )
+BAD_PARAMS = SpecRule(
+    number=1,
+    slug="demo-a",
+    spec_category="c",
+    probe=ProbeRef(name="require_document_attribute", params={"nope": "author"}),
+)
+NO_CATEGORY = SpecRule(number=1, slug="demo-a", spec_category="x")
 
 
 @pytest.mark.parametrize(
@@ -232,6 +239,12 @@ UNKNOWN_PROBE = SpecRule(
         (_spec(_rule("primary_component")), "'demo', rule SBOM-DEMO-C-001: Cannot"),
         (_spec(NO_PROBE), "'demo', rule SBOM-DEMO-C-001: active rule has no probe"),
         (_spec(UNKNOWN_PROBE), "'demo', rule SBOM-DEMO-C-001: Probe 'nope' not"),
+        (_spec(BAD_PARAMS), "'demo', rule SBOM-DEMO-C-001: .*unexpected keyword"),
+        (_spec(NO_CATEGORY), "'demo': Spec 'demo' has no category 'x'"),
+        (
+            _spec(_rule("supplier"), _rule("name")),
+            "'demo': duplicate rule ids: SBOM-DEMO-C-001",
+        ),
     ],
 )
 def test_unusable_spec(compliance: str | Spec, message: str) -> None:
@@ -328,7 +341,9 @@ FSCT3_ROWS = [
     ],
 )
 def test_standard_checkers_report_order(
-    checker_cls: type[RuleBasedChecker], rows: list[str], min_elements: list[str]
+    checker_cls: type[NTIAChecker] | type[FSCT3Checker],
+    rows: list[str],
+    min_elements: list[str],
 ) -> None:
     """NTIA and FSCT3 report their rules in their own order, not spec order."""
     path = "spdx3/no_elements_missing.json"
@@ -336,7 +351,40 @@ def test_standard_checkers_report_order(
 
     assert isinstance(checker, RuleBasedChecker)
     assert [label for label, _ in checker.table_elements] == rows
-    assert checker.MIN_ELEMENTS == min_elements
+    assert checker.MIN_ELEMENTS == checker_cls.MIN_ELEMENTS == min_elements
     in_spec_order = _check(path, checker.spec.id)
     assert sorted(in_spec_order.table_elements) == sorted(checker.table_elements)
     assert in_spec_order.table_elements != checker.table_elements
+
+
+def test_subclass_min_elements_are_kept() -> None:
+    """A subclass lists missing information for its own ``MIN_ELEMENTS``."""
+
+    class LicenseChecker(NTIAChecker):
+        """NTIA rules, listing components without a concluded license."""
+
+        MIN_ELEMENTS = ["concluded_license"]
+
+    checker = LicenseChecker(str(DATA / SPDX3), sbom_spec="spdx3")
+    assert checker.MIN_ELEMENTS == ["concluded_license"]
+    assert NTIAChecker(str(DATA / SPDX3), sbom_spec="spdx3").MIN_ELEMENTS == [
+        "name",
+        "version",
+        "identifier",
+        "supplier",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("checker_cls", "compliance", "message"),
+    [
+        (NTIAChecker, "fsct3", "Only NTIA Minimum Element compliance"),
+        (FSCT3Checker, "ntia", "Only FSCTv3 Minimum Expected compliance"),
+    ],
+)
+def test_standard_checkers_reject_other_ids(
+    checker_cls: type[RuleBasedChecker], compliance: str, message: str
+) -> None:
+    """NTIAChecker and FSCT3Checker are pinned to their own standard."""
+    with pytest.raises(ValueError, match=message):
+        checker_cls(str(DATA / SPDX3), compliance=compliance, sbom_spec="spdx3")

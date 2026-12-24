@@ -30,6 +30,15 @@ class FSCT3Checker(RuleBasedChecker):
         https://www.cisa.gov/resources-tools/resources/framing-software-component-transparency-2024
     """
 
+    MIN_ELEMENTS = [
+        "name",
+        "version",
+        "identifier",
+        "supplier",
+        "concluded_license",
+        "copyright_text",
+    ]
+
     _ELEMENT_ORDER = (
         "name",
         "version",
