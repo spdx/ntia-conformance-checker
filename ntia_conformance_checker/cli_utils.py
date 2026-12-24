@@ -7,6 +7,8 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
+import io
 import json
 import logging
 import os
@@ -303,6 +305,31 @@ def get_sbom_spec(file: str, sbom_spec: str) -> str:
     return detected_sbom_spec
 
 
+def _print_text_output(
+    sbom: BaseChecker, *, output_file: str | None, verbose: bool
+) -> bool:
+    """Print the text report, or write it to output_file when given."""
+    if not output_file:
+        sbom.print_table_output(verbose=verbose)
+        if verbose:
+            sbom.print_components_missing_info()
+        return True
+    buffer = io.StringIO()
+    with contextlib.redirect_stdout(buffer):
+        sbom.print_table_output(verbose=verbose)
+        if verbose:
+            sbom.print_components_missing_info()
+    try:
+        with open(
+            output_file, "w", encoding="utf-8", errors="backslashreplace"
+        ) as outfile:
+            outfile.write(buffer.getvalue())
+    except OSError as exc:
+        logging.error("Could not write text output file: %s", exc)
+        return False
+    return True
+
+
 def print_output(
     sbom: BaseChecker, *, output_type: str, output_file: str | None, verbose: bool
 ) -> bool:
@@ -323,9 +350,7 @@ def print_output(
     """
     match output_type:
         case "print":
-            sbom.print_table_output(verbose=verbose)
-            if verbose:
-                sbom.print_components_missing_info()
+            return _print_text_output(sbom, output_file=output_file, verbose=verbose)
 
         case "json":
             result_dict: dict[str, Any] = sbom.output_json()
