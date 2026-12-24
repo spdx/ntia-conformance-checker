@@ -502,22 +502,28 @@ def test_standard_checkers_reject_other_ids(
         checker_cls(str(DATA / SPDX3), compliance=compliance, sbom_spec="spdx3")
 
 
-@pytest.mark.parametrize(("maturity", "advised"), [(0, False), (1, False), (2, True)])
-def test_level_without_rules_is_advised(maturity: int, advised: bool) -> None:
-    """A level above the baseline that adds no rule says so in the report."""
-    spec = _spec(_rule("supplier"))
-    if maturity == 1:
-        spec = _spec(_rule("supplier"), replace(_rule("name"), number=2, maturity=1))
-    if maturity == 2:
-        spec = replace(
-            spec,
-            maturity_levels=(*spec.maturity_levels, SpecMaturity(level=2, id="top")),
-        )
+@pytest.mark.parametrize(
+    ("rule_level", "maturity", "result_of"),
+    [(0, 0, None), (1, 1, None), (0, 1, 0), (0, 2, 0), (1, 2, 1)],
+)
+def test_level_without_rules_is_advised(
+    rule_level: int, maturity: int, result_of: int | None
+) -> None:
+    """A level that adds no rule says which level's result the report gives."""
+    spec = _spec(
+        _rule("supplier"), replace(_rule("name"), number=2, maturity=rule_level)
+    )
+    spec = replace(
+        spec, maturity_levels=(*spec.maturity_levels, SpecMaturity(level=2, id="top"))
+    )
     checker = RuleBasedChecker(
         str(DATA / SPDX3), compliance=spec, sbom_spec="spdx3", maturity=maturity
     )
     messages = [m.validation_message for m in checker.conformance_messages]
-    assert any("no rule of 'demo' is checked above" in m for m in messages) is advised
+    advice = [m for m in messages if "no rule of 'demo' is checked above" in m]
+    assert bool(advice) is (result_of is not None)
+    if advice:
+        assert f"is that of level {result_of}." in advice[0]
 
 
 def test_missing_info_covers_rules_above_the_baseline() -> None:

@@ -248,19 +248,19 @@ class RuleBasedChecker(BaseChecker):
 
     def _report_empty_maturity_levels(self) -> None:
         """
-        Add an advisory message if no rule is checked above the baseline.
+        Add an advisory message if the chosen level adds no rule.
 
-        A level above the baseline then gives the result of the baseline.
+        The result is then that of the highest level below it that has a rule.
         """
-        if not self._maturity or any(
-            rule.maturity for rule in self._spec.active_rules(self._maturity)
-        ):
+        levels = [rule.maturity for rule in self._spec.active_rules(self._maturity)]
+        highest = max(levels, default=0)
+        if highest >= self._maturity:
             return
         self._conformance_messages.append(
             ValidationMessage(
                 f"Advisory: no rule of {self._spec.id!r} is checked above maturity "
-                f"level 0, so the result at level {self._maturity} is that of "
-                "level 0.",
+                f"level {highest}, so the result at level {self._maturity} is "
+                f"that of level {highest}.",
                 ValidationContext(),
             )
         )
