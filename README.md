@@ -36,7 +36,8 @@ The minimum elements include:
 - Supplier Name
 - Component Name
 - Version of the Component
-- Other Unique Identifiers
+- Other Unique Identifiers (recommended: NTIA 2021 IV. Minimum Elements > Data
+  Fields says that they "should be used if they exist")
 - Dependency Relationship
 - Author of SBOM Data
 - Timestamp
@@ -53,16 +54,21 @@ FSCT3 requires these Baseline Attributes as part of its "minimum expected":
 
 Where the FSCT3 checks differ from FSCT3 "minimum expected":
 
-- Weaker: "Dependency relationships provided?" checks that the SBOM declares
-  at least one dependency relationship. FSCT 3rd ed. clause 2.2.2.6
-  "Relationship" expects relationships and relationship completeness for the
-  primary component and its direct dependencies; completeness is not checked.
+- Weaker: "Dependency relationships provided?" (rule `BOM-FSCT2024-COMP-006`)
+  checks that the SBOM declares at least one dependency relationship. FSCT 3rd
+  ed. §2.2.2.6 "Relationship" expects relationships and relationship
+  completeness for the primary component and its direct dependencies; neither
+  the relationships of each component nor completeness is checked.
 - Not checked: "Cryptographic Hash" (FSCT 3rd ed. §2.2.2.5).
 - Stricter: license and copyright notice are checked for every component;
   clause 2.2.2.7 "License" and clause 2.2.2.8 "Copyright Notice" expect them
   for the primary component only.
-- Stricter: SBOM type is required; clause 2.2.1.3 "Type" calls it optional and
-  an aspirational goal.
+- Stricter: SBOM type is recommended; §2.2.1.3 "Type" calls it optional and an
+  aspirational goal. An SBOM without a type can conform.
+
+An SBOM that lacks only recommended information conforms. The text and HTML
+reports show a recommendation that is not met as
+`False (recommended, not required)`.
 
 BSI TR-03183-2 introduces stricter requirements for component files and relationships, including:
 - SHA-512 Hashes for deployable components
@@ -251,7 +257,8 @@ each with a specific CSS class for easy styling and targeting:
 
 - Errors (parsing, etc.): `<div class="conformance-err">`
 - Conformance results: `<div class="conformance-res">`
-- Components missing required information: `<div class="conformance-mis">`
+- Components missing required or recommended information (one block for each):
+  `<div class="conformance-mis">`
 - Detailed validation information: `<div class="conformance-val">`
 - Graph structural issues: `<div class="conformance-graph">`
 

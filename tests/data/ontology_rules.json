@@ -1,27 +1,26 @@
 {
- "_source": "https://w3id.org/bom (bom 0.2.0, 2026-10-16): https://bact.github.io/bom/req/ntia2021/ 0.1.0 and https://bact.github.io/bom/req/fsct2024/ 0.1.0, fetched 2026-10-27; regenerate when the ontology changes",
+ "_source": "Rule ids, slugs, levels and parents of the BOM vocabulary 0.3.0-dev (https://w3id.org/bom/), from https://bact.github.io/bom/rules/ntia2021.rules.json and https://bact.github.io/bom/rules/fsct2024.rules.json (CC0-1.0), fetched 2026-12-24. To regenerate, copy id, slug, level and parent of each entry of 'rules' in those files.",
  "ntia": [
-  "BOM-NTIA2021-DF-001",
-  "BOM-NTIA2021-DF-002",
-  "BOM-NTIA2021-DF-003",
-  "BOM-NTIA2021-DF-004",
-  "BOM-NTIA2021-DF-005",
-  "BOM-NTIA2021-DF-006",
-  "BOM-NTIA2021-DF-007"
+  {"id": "BOM-NTIA2021-DF-001", "slug": "ntia-component-supplier-missing", "level": "error", "parent": null},
+  {"id": "BOM-NTIA2021-DF-002", "slug": "ntia-component-name-missing", "level": "error", "parent": null},
+  {"id": "BOM-NTIA2021-DF-003", "slug": "ntia-component-version-missing", "level": "error", "parent": null},
+  {"id": "BOM-NTIA2021-DF-004", "slug": "ntia-component-identifier-missing", "level": "warning", "parent": null},
+  {"id": "BOM-NTIA2021-DF-005", "slug": "ntia-component-dependency-relationship-missing", "level": "error", "parent": null},
+  {"id": "BOM-NTIA2021-DF-006", "slug": "ntia-sbom-author-missing", "level": "error", "parent": null},
+  {"id": "BOM-NTIA2021-DF-007", "slug": "ntia-sbom-timestamp-missing", "level": "error", "parent": null}
  ],
  "fsct3": [
-  "BOM-FSCT2024-COMP-001",
-  "BOM-FSCT2024-COMP-002",
-  "BOM-FSCT2024-COMP-003",
-  "BOM-FSCT2024-COMP-004",
-  "BOM-FSCT2024-COMP-005",
-  "BOM-FSCT2024-COMP-006",
-  "BOM-FSCT2024-COMP-007",
-  "BOM-FSCT2024-COMP-008",
-  "BOM-FSCT2024-META-001",
-  "BOM-FSCT2024-META-002",
-  "BOM-FSCT2024-META-003",
-  "BOM-FSCT2024-META-004",
-  "BOM-FSCT2024-META-005"
+  {"id": "BOM-FSCT2024-COMP-001", "slug": "fsct3-component-name-missing", "level": "error", "parent": null},
+  {"id": "BOM-FSCT2024-COMP-002", "slug": "fsct3-component-version-missing", "level": "error", "parent": null},
+  {"id": "BOM-FSCT2024-COMP-003", "slug": "fsct3-component-supplier-missing", "level": "error", "parent": null},
+  {"id": "BOM-FSCT2024-COMP-004", "slug": "fsct3-component-identifier-missing", "level": "error", "parent": null},
+  {"id": "BOM-FSCT2024-COMP-005", "slug": "fsct3-component-hash-missing", "level": "warning", "parent": null},
+  {"id": "BOM-FSCT2024-COMP-006", "slug": "fsct3-component-relationship-missing", "level": "error", "parent": null},
+  {"id": "BOM-FSCT2024-COMP-007", "slug": "fsct3-component-license-missing", "level": "error", "parent": null},
+  {"id": "BOM-FSCT2024-COMP-008", "slug": "fsct3-component-copyright-notice-missing", "level": "error", "parent": null},
+  {"id": "BOM-FSCT2024-META-001", "slug": "fsct3-sbom-author-missing", "level": "error", "parent": null},
+  {"id": "BOM-FSCT2024-META-002", "slug": "fsct3-sbom-timestamp-missing", "level": "error", "parent": null},
+  {"id": "BOM-FSCT2024-META-003", "slug": "fsct3-sbom-type-missing", "level": "warning", "parent": null},
+  {"id": "BOM-FSCT2024-META-004", "slug": "fsct3-sbom-primary-component-missing", "level": "error", "parent": null}
  ]
 }

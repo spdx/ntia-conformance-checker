@@ -41,10 +41,24 @@ and this project adheres to [Semantic Versioning][semver].
   before the file is read. The rules are evaluated once, when the checker is
   created: changing a `components_without_*` list afterwards does not change
   what `check_compliance()` returns ([#525])
-- Rule ids of rule files follow the BOM requirements ontology
-  (<https://w3id.org/bom>), e.g.
+- Rule ids of rule files follow the BOM vocabulary 0.3.0-dev
+  (<https://w3id.org/bom/>), e.g.
   `BOM-NTIA2021-DF-001` and `BOM-FSCT2024-COMP-001`. A rule file sets the
   prefix with `rule_prefix`; without it the id starts with `SBOM-<ID>`
+- SBOM type is recommended, not required, for `fsct3` (FSCT 3rd ed. §2.2.1.3
+  "Type"). This changes verdicts: an SBOM that lacks only its type, such as any
+  SPDX 2 SBOM that meets the other requirements, now conforms
+- "Other Unique Identifiers" is recommended, not required, for `ntia` (NTIA 2021
+  IV. Minimum Elements > Data Fields: "should be used if they exist")
+- The text and HTML reports show a failed recommendation as
+  `False (recommended, not required)`, and list components that miss
+  recommended information under "Missing recommended information in these
+  components:". That list is `components_without_advisory_info`;
+  `all_components_without_info` has only required information
+- The FSCT3 dependency relationship check is rule `BOM-FSCT2024-COMP-006` (FSCT
+  3rd ed. §2.2.2.6 "Relationship"). `BOM-FSCT2024-META-005` is removed: §2.2.1
+  "SBOM Meta-Information" has four attributes. The check, its label and its JSON
+  key are the same
 - "Dependency relationships provided?" counts `hasOptionalComponent` (SPDX 2
   `OPTIONAL_COMPONENT_OF`) as a dependency relationship, like `contains`; see
   Q6 in `FAQ.md` ([#505])
