@@ -157,7 +157,7 @@ NO_CATEGORY = SpecRule(number=1, slug="demo-a", spec_category="x")
         (_spec(_rule("primary_component")), "'demo', rule SBOM-DEMO-C-001: Cannot"),
         (_spec(NO_PROBE), "'demo', rule SBOM-DEMO-C-001: active rule has no probe"),
         (_spec(UNKNOWN_PROBE), "'demo', rule SBOM-DEMO-C-001: Probe 'nope' not"),
-        (_spec(BAD_PARAMS), "'demo', rule SBOM-DEMO-C-001: .*unexpected keyword"),
+        (_spec(BAD_PARAMS), "'demo', rule SBOM-DEMO-C-001: missing a required keyword"),
         (_spec(NO_CATEGORY), "'demo': Spec 'demo' has no category 'x'"),
         (
             _spec(_rule("supplier"), _rule("name")),
