@@ -16,6 +16,7 @@ import pytest
 from ntia_conformance_checker import main, registry
 from ntia_conformance_checker.constants import (
     DEPRECATED_COMPLIANCE_STANDARDS,
+    SUPPORTED_COMPLIANCE_STANDARDS,
     SUPPORTED_COMPLIANCE_STANDARDS_DESC,
 )
 from ntia_conformance_checker.fsct_checker import FSCT3Checker
@@ -27,6 +28,8 @@ SBOM_FILE = str(Path(__file__).parent / "data" / "spdx3" / "no_elements_missing.
 def test_ids_match_rule_specs() -> None:
     """A compliance id is the id of its rule spec; a deprecated id maps to one."""
     assert set(registry.spec_ids()) <= set(SUPPORTED_COMPLIANCE_STANDARDS_DESC)
+    assert SUPPORTED_COMPLIANCE_STANDARDS == set(SUPPORTED_COMPLIANCE_STANDARDS_DESC)
+    assert not SUPPORTED_COMPLIANCE_STANDARDS & set(DEPRECATED_COMPLIANCE_STANDARDS)
     assert set(DEPRECATED_COMPLIANCE_STANDARDS.values()) <= set(
         SUPPORTED_COMPLIANCE_STANDARDS_DESC
     )
@@ -56,14 +59,16 @@ def test_unknown_id(compliance: str) -> None:
         SbomChecker(SBOM_FILE, compliance=compliance, sbom_spec="spdx3")
 
 
+@pytest.mark.parametrize("option", ["-c", "--conform"])
 def test_cli_deprecated_id(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
     caplog: pytest.LogCaptureFixture,
+    option: str,
 ) -> None:
     """The CLI logs one warning and reports the id replacing it."""
     monkeypatch.setattr(
-        sys, "argv", ["sbomcheck", SBOM_FILE, "-c", "fsct3-min", "-r", "json"]
+        sys, "argv", ["sbomcheck", SBOM_FILE, option, "fsct3-min", "-r", "json"]
     )
     with warnings.catch_warnings():
         warnings.simplefilter("error")  # the log line replaces the warning
