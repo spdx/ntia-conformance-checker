@@ -120,7 +120,7 @@ BAD_LEVELS = [
         "Compliance standard 'fsct3-min' is 'fsct3' at maturity level 0; "
         "use 'fsct3' to check level 1",
     ),
-    ("ntia", "1", "Unknown maturity level '1' for compliance standard 'ntia'"),
+    ("ntia", "1", "Compliance standard 'ntia' has only maturity level 0"),
     (
         "bsi",
         "1",

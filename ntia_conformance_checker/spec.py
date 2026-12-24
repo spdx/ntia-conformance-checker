@@ -464,6 +464,11 @@ class Spec:
             if str(level) in {str(mat.level), mat.id}:
                 return mat.level
         levels = sorted(self.maturity_levels, key=lambda mat: mat.level)
+        if len(levels) == 1:
+            raise ValueError(
+                f"Compliance standard {self.id!r} has only maturity level "
+                f"{levels[0].level}"
+            )
         choices = ", ".join(f"{mat.level} ({mat.id})" for mat in levels)
         raise ValueError(
             f"Unknown maturity level {str(level)!r} for compliance standard "
