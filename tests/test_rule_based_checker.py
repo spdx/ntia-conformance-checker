@@ -392,6 +392,18 @@ def test_standard_checkers_reject_other_ids(
         checker_cls(str(DATA / SPDX3), compliance=compliance, sbom_spec="spdx3")
 
 
+def test_level_ordinal_wins_over_equal_id() -> None:
+    """A level given as a number is an ordinal, even if another level has it as id."""
+    levels = (SpecMaturity(level=0, id="1"), SpecMaturity(level=1, id="top"))
+    spec = replace(_spec(_rule("supplier")), maturity_levels=levels)
+    assert [spec.resolve_maturity(level) for level in (1, "1", "top", 0)] == [
+        1,
+        1,
+        1,
+        0,
+    ]
+
+
 @pytest.mark.parametrize(
     ("rule_level", "maturity", "result_of"),
     [(0, 0, None), (1, 1, None), (0, 1, 0), (0, 2, 0), (1, 2, 1)],
