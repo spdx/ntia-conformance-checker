@@ -138,6 +138,9 @@
                 <span class="bp">self</span><span class="o">.</span><span class="n">doc_author</span><span class="p">,</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">doc_timestamp</span><span class="p">,</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">dependency_relationships</span><span class="p">,</span>
+                <span class="c1"># FSCT 3rd ed. §2.2.1.3 "Type" calls the type optional ("an</span>
+                <span class="c1"># aspirational goal"); it is required here, for every SBOM</span>
+                <span class="c1"># (stricter, see README).</span>
                 <span class="nb">bool</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">sbom_gen_context</span><span class="p">),</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">_all_provided</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">components_without_names</span><span class="p">),</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">_all_provided</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">components_without_versions</span><span class="p">),</span>

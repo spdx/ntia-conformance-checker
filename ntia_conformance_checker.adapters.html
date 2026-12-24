@@ -646,7 +646,19 @@ preferred value (name or SPDX ID) as needed.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="ntia_conformance_checker.adapters.spdx3_adapter.Spdx3Adapter.get_sbom_types">
 <span class="sig-name descname"><span class="pre">get_sbom_types</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">conformance_messages</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">list</span><span class="p"><span class="pre">[</span></span><span class="pre">ValidationMessage</span><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">list</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">]</span></span></span></span><a class="reference internal" href="_modules/ntia_conformance_checker/adapters/spdx3_adapter.html#Spdx3Adapter.get_sbom_types"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#ntia_conformance_checker.adapters.spdx3_adapter.Spdx3Adapter.get_sbom_types" title="Link to this definition">¶</a></dt>
-<dd><p>In SPDX 3, SBOM type is only available in /Software/Sbom class.</p>
+<dd><p>Get the SBOM types of every element in rootElement.</p>
+<p>In SPDX 3, SBOM type is only available in /Software/Sbom class.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>The types of all the SBOM roots, each listed once, in
+root order. Empty when no root is an SBOM (a conformance message
+is added) or when any SBOM root has no type. Roots that are not
+resolved to an element are skipped.</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p>list[str]</p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py method">
@@ -1250,7 +1262,19 @@ preferred value (name or SPDX ID) as needed.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="ntia_conformance_checker.adapters.Spdx3Adapter.get_sbom_types">
 <span class="sig-name descname"><span class="pre">get_sbom_types</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">conformance_messages</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">list</span><span class="p"><span class="pre">[</span></span><span class="pre">ValidationMessage</span><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">list</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">]</span></span></span></span><a class="reference internal" href="_modules/ntia_conformance_checker/adapters/spdx3_adapter.html#Spdx3Adapter.get_sbom_types"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#ntia_conformance_checker.adapters.Spdx3Adapter.get_sbom_types" title="Link to this definition">¶</a></dt>
-<dd><p>In SPDX 3, SBOM type is only available in /Software/Sbom class.</p>
+<dd><p>Get the SBOM types of every element in rootElement.</p>
+<p>In SPDX 3, SBOM type is only available in /Software/Sbom class.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>The types of all the SBOM roots, each listed once, in
+root order. Empty when no root is an SBOM (a conformance message
+is added) or when any SBOM root has no type. Roots that are not
+resolved to an element are skipped.</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p>list[str]</p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py method">

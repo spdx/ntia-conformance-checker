@@ -311,7 +311,16 @@
     <span class="k">def</span><span class="w"> </span><span class="nf">get_sbom_types</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">conformance_messages</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">ValidationMessage</span><span class="p">]</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">"""In SPDX 3, SBOM type is only available in /Software/Sbom class."""</span>
+<span class="w">        </span><span class="sd">"""Get the SBOM types of every element in rootElement.</span>
+
+<span class="sd">        In SPDX 3, SBOM type is only available in /Software/Sbom class.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            list[str]: The types of all the SBOM roots, each listed once, in</span>
+<span class="sd">            root order. Empty when no root is an SBOM (a conformance message</span>
+<span class="sd">            is added) or when any SBOM root has no type. Roots that are not</span>
+<span class="sd">            resolved to an element are skipped.</span>
+<span class="sd">        """</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">spdx3_doc</span><span class="p">:</span>
             <span class="k">return</span> <span class="p">[]</span>
 
@@ -323,28 +332,33 @@
 
         <span class="n">sbom_types</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
 
-        <span class="c1"># A document may have several roots (SPDX 3.0.1 Core/Properties/</span>
-        <span class="c1"># rootElement has no maximum count); use the SBOM if one is a root.</span>
-        <span class="n">root_elem</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span>
-            <span class="p">(</span><span class="n">r</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">root_elements</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">r</span><span class="p">,</span> <span class="n">spdx3</span><span class="o">.</span><span class="n">software_Sbom</span><span class="p">)),</span>
-            <span class="n">root_elements</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span>
-        <span class="p">)</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">root_elem</span><span class="p">,</span> <span class="n">spdx3</span><span class="o">.</span><span class="n">software_Sbom</span><span class="p">):</span>
+        <span class="c1"># A document may have several roots (SPDX 3 Core/Properties/</span>
+        <span class="c1"># rootElement has no maximum count); check every SBOM among them.</span>
+        <span class="n">sboms</span> <span class="o">=</span> <span class="p">[</span><span class="n">r</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">root_elements</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">r</span><span class="p">,</span> <span class="n">spdx3</span><span class="o">.</span><span class="n">software_Sbom</span><span class="p">)]</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">sboms</span><span class="p">:</span>
             <span class="n">doc_id</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">spdx3_doc</span><span class="p">,</span> <span class="s2">"spdxId"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
-            <span class="n">root_elem_id</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">root_elem</span><span class="p">,</span> <span class="s2">"spdxId"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+            <span class="c1"># Point at the root only when there is a single one</span>
+            <span class="n">root_elem_id</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="nb">getattr</span><span class="p">(</span><span class="n">root_elements</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="s2">"spdxId"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+                <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">root_elements</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span>
+                <span class="k">else</span> <span class="kc">None</span>
+            <span class="p">)</span>
+            <span class="n">found</span> <span class="o">=</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">repr</span><span class="p">(</span><span class="nb">type</span><span class="p">(</span><span class="n">r</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="p">)</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">root_elements</span><span class="p">)</span>
             <span class="n">error_msg</span> <span class="o">=</span> <span class="p">(</span>
                 <span class="s2">"To have SBOM type (SBOM generation context) information, "</span>
-                <span class="s2">"the rootElement of the SpdxDocument shall be of type "</span>
+                <span class="s2">"at least one rootElement of the SpdxDocument shall be of type "</span>
                 <span class="s2">"/Software/Sbom. "</span>
-                <span class="sa">f</span><span class="s2">"Found: </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">root_elem</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">!r}</span><span class="s2">"</span>
+                <span class="sa">f</span><span class="s2">"Found: </span><span class="si">{</span><span class="n">found</span><span class="si">}</span><span class="s2">"</span>
             <span class="p">)</span>
             <span class="n">context</span> <span class="o">=</span> <span class="n">ValidationContext</span><span class="p">(</span><span class="n">parent_id</span><span class="o">=</span><span class="n">doc_id</span><span class="p">,</span> <span class="n">spdx_id</span><span class="o">=</span><span class="n">root_elem_id</span><span class="p">)</span>
             <span class="n">conformance_messages</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">ValidationMessage</span><span class="p">(</span><span class="n">error_msg</span><span class="p">,</span> <span class="n">context</span><span class="p">))</span>
             <span class="k">return</span> <span class="p">[]</span>
 
-        <span class="n">sbom_types</span> <span class="o">=</span> <span class="p">[</span>
-            <span class="n">type_</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">for</span> <span class="n">type_</span> <span class="ow">in</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">root_elem</span><span class="p">,</span> <span class="s2">"software_sbomType"</span><span class="p">,</span> <span class="p">[])</span>
-        <span class="p">]</span>
+        <span class="k">for</span> <span class="n">sbom</span> <span class="ow">in</span> <span class="n">sboms</span><span class="p">:</span>
+            <span class="n">types</span> <span class="o">=</span> <span class="p">[</span><span class="n">t</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">sbom</span><span class="p">,</span> <span class="s2">"software_sbomType"</span><span class="p">,</span> <span class="p">[])]</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">types</span><span class="p">:</span>
+                <span class="k">return</span> <span class="p">[]</span>
+            <span class="n">sbom_types</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">t</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">types</span> <span class="k">if</span> <span class="n">t</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">sbom_types</span><span class="p">)</span>
 
         <span class="k">return</span> <span class="n">sbom_types</span></div>
 </div>
