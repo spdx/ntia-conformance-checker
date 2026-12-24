@@ -82,6 +82,8 @@ rules:
       params: { attribute: timestamp }
     json_key: timestampProvided
 
+  # FSCT 3rd ed. §2.2.1.3 "Type" calls the type optional ("an aspirational
+  # goal"); it is required here, for every SBOM (stricter, see README).
   - number: 3
     slug: fsct3-sbom-type-missing
     spec_category: sbom-meta-information

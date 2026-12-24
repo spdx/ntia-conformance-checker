@@ -208,49 +208,53 @@ def test_verdict_gates(  # pylint: disable=too-many-arguments,too-many-positiona
     assert checker.compliant is compliant
 
 
-PARITY_FILES = [
-    SPDX2,
-    "no_elements_missing/SPDXTagExample-v2.3.spdx",
-    "missing_author_name/SPDXJSONExample-v2.3.spdx.json",
-    "missing_component_name/SPDXJsonExample.json",
-    "missing_component_version/SPDXJSONExample-v2.3.spdx.json",
-    "missing_concluded_license/SPDXJSONExample-v2.3.spdx.json",
-    "missing_dependency_relationships/SPDXJSONExample-v2.3.spdx.json",
-    "missing_supplier_name/SPDXJSONExample-v2.3.spdx.json",
-    "missing_timestamp/SPDXJSONExample-v2.3.spdx.json",
-    "missing_unique_identifiers/SPDXJSONExample-v2.3.spdx.json",
-    SPDX3,
-    NO_SUPPLIER,
-    "spdx3/has_no_sbom.json",
-    "spdx3/missing_spdxdocument_node.json",
-    "spdx3/missing_unique_identifiers.json",
-    "spdx3/missing_version.json",
-    "spdx3/two_sboms_second_without_type.json",
-    "graph_connectivity/disconnected_component/disconnected_component_spdx2.json",
-    "graph_connectivity/missing_relationship_target/"
-    "missing_relationship_target_spdx2.json",
-    "graph_connectivity/missing_relationship_target/"
-    "missing_relationship_target_spdx3.json",
+NTIA_ROWS = [
+    "All component names provided?",
+    "All component versions provided?",
+    "All component identifiers provided?",
+    "All component suppliers provided?",
+    "SBOM author name provided?",
+    "SBOM creation timestamp provided?",
+    "Dependency relationships provided?",
+]
+FSCT3_ROWS = [
+    *NTIA_ROWS[:4],
+    "All component concluded license provided?",
+    "All component copyright notice provided?",
+    *NTIA_ROWS[4:6],
+    "SBOM generation context (SBOM type) provided?",
+    NTIA_ROWS[6],
 ]
 
 
-@pytest.mark.parametrize("path", PARITY_FILES)
 @pytest.mark.parametrize(
-    ("spec_id", "checker_cls"), [("ntia", NTIAChecker), ("fsct3", FSCT3Checker)]
+    ("checker_cls", "rows", "min_elements"),
+    [
+        (NTIAChecker, NTIA_ROWS, ["name", "version", "identifier", "supplier"]),
+        (
+            FSCT3Checker,
+            FSCT3_ROWS,
+            [
+                "name",
+                "version",
+                "identifier",
+                "supplier",
+                "concluded_license",
+                "copyright_text",
+            ],
+        ),
+    ],
 )
-def test_parity(
-    path: str, spec_id: str, checker_cls: type[NTIAChecker] | type[FSCT3Checker]
+def test_standard_checkers_report_order(
+    checker_cls: type[RuleBasedChecker], rows: list[str], min_elements: list[str]
 ) -> None:
-    """The packaged specs give the results of the hand-coded checkers.
+    """NTIA and FSCT3 report their rules in their own order, not spec order."""
+    path = "spdx3/no_elements_missing.json"
+    checker = checker_cls(str(DATA / path), sbom_spec="spdx3")
 
-    Only the order of the rows and of the missing information may differ: it
-    follows the spec.
-    """
-    expected = checker_cls(str(DATA / path), sbom_spec=_sbom_spec(path))
-    checker = _check(path, spec_id)
-
-    assert checker.compliant == expected.compliant
-    assert sorted(checker.table_elements) == sorted(expected.table_elements)
-    assert sorted(checker.all_components_without_info) == sorted(
-        expected.all_components_without_info
-    )
+    assert isinstance(checker, RuleBasedChecker)
+    assert [label for label, _ in checker.table_elements] == rows
+    assert checker.MIN_ELEMENTS == min_elements
+    in_spec_order = _check(path, checker.spec.id)
+    assert sorted(in_spec_order.table_elements) == sorted(checker.table_elements)
+    assert in_spec_order.table_elements != checker.table_elements

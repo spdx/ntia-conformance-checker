@@ -40,6 +40,10 @@ class RuleBasedChecker(BaseChecker):
 
     _maturity: int = 0  # Highest maturity level evaluated; 0 is the baseline
 
+    #: Element ids in the order their rules are reported; rules of other
+    #: elements follow, in spec order. Empty: spec order.
+    _ELEMENT_ORDER: tuple[str, ...] = ()
+
     def __init__(
         self,
         file: str,
@@ -84,7 +88,7 @@ class RuleBasedChecker(BaseChecker):
                 rule.competency_question or self._spec.rule_id(rule),
                 self._passes(rule),
             )
-            for rule in self._spec.active_rules(self._maturity)
+            for rule in self._reported_rules()
         ]
 
     @property
@@ -134,9 +138,23 @@ class RuleBasedChecker(BaseChecker):
         }
         attrs = (
             _COMPONENT_ELEMENT_ATTRS.get(_element_id(rule), "")
-            for rule in self._spec.active_rules(self._maturity)
+            for rule in self._reported_rules()
         )
         return list(dict.fromkeys(names[attr] for attr in attrs if attr in names))
+
+    def _reported_rules(self) -> list[SpecRule]:
+        """
+        Get the active rules in the order they are reported.
+
+        Returns:
+            list[SpecRule]: The rules of ``_ELEMENT_ORDER`` elements, in that
+                order, then the other rules; spec order within each.
+        """
+        position = {element: i for i, element in enumerate(self._ELEMENT_ORDER)}
+        return sorted(
+            self._spec.active_rules(self._maturity),
+            key=lambda rule: position.get(_element_id(rule), len(position)),
+        )
 
     def _evaluate(self, rule: SpecRule) -> list[Finding]:
         """

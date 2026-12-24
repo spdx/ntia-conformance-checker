@@ -23,10 +23,13 @@ and this project adheres to [Semantic Versioning][semver].
   (`probes.CheckerProtocol`). No check or report changes ([#520])
 - `RuleBasedChecker`, a checker whose requirements and verdict come from a
   declarative spec (`rules/*.yaml` or a `Spec`), evaluated at the baseline
-  maturity level. The command line and `SbomChecker` do not use it yet
+  maturity level
 
 ### Changed
 
+- `NTIAChecker` and `FSCT3Checker` take their requirements from
+  `rules/ntia.yaml` and `rules/fsct3.yaml` through `RuleBasedChecker`.
+  Verdicts and reports are unchanged
 - "Dependency relationships provided?" counts `hasOptionalComponent` (SPDX 2
   `OPTIONAL_COMPONENT_OF`) as a dependency relationship, like `contains`; see
   Q6 in `FAQ.md` ([#505])
