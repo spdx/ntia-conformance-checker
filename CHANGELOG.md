@@ -55,6 +55,7 @@ and this project adheres to [Semantic Versioning][semver].
 [#507]: https://github.com/spdx/ntia-conformance-checker/pull/507
 [#509]: https://github.com/spdx/ntia-conformance-checker/pull/509
 [#517]: https://github.com/spdx/ntia-conformance-checker/issues/517
+[#532]: https://github.com/spdx/ntia-conformance-checker/pull/532
 
 ## [6.1.1] - 2026-11-27
 
@@ -582,7 +583,6 @@ Thanks to @goneall, @licquia, and @kestewart for mentoring @linynjosh.
 - Initial commit from Google Summer of Code 2022 ([#1]).
 
 [#1]: https://github.com/spdx/ntia-conformance-checker/pull/1
-[#532]: https://github.com/spdx/ntia-conformance-checker/pull/532
 
 [keepachangelog]: https://keepachangelog.com/en/1.1.0/
 [semver]: https://semver.org/spec/v2.0.0.html
