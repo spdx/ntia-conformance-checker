@@ -65,7 +65,7 @@ and this project adheres to [Semantic Versioning][semver].
 - Rule slugs in `rules/ntia.yaml` and `rules/fsct3.yaml` follow the BOM
   vocabulary 0.3.0-dev (<https://w3id.org/bom/>): `<spec>-<term>-missing`,
   e.g. `fsct3-supplier-name-missing` is now `fsct3-component-supplier-missing`.
-  No report shows a slug yet
+  No report shows a slug yet ([#532])
 - The FSCT3 compliance standard id is `fsct3`, the id of its rule spec:
   `--comply fsct3`, `SbomChecker(compliance="fsct3")`, and
   `complianceStandard` in the JSON report, which was `fsct3-min` ([#519])
@@ -120,6 +120,7 @@ and this project adheres to [Semantic Versioning][semver].
 [#524]: https://github.com/spdx/ntia-conformance-checker/pull/524
 [#525]: https://github.com/spdx/ntia-conformance-checker/pull/525
 [#526]: https://github.com/spdx/ntia-conformance-checker/pull/526
+[#532]: https://github.com/spdx/ntia-conformance-checker/pull/532
 
 ## [6.1.1] - 2026-11-27
 
