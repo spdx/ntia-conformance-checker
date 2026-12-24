@@ -238,7 +238,7 @@ class Spdx3Adapter(SbomAdapter):
     def get_sbom_types(
         self, conformance_messages: list[ValidationMessage]
     ) -> list[str]:
-        """Get the SBOM types of every /Software/Sbom in rootElement.
+        """Get the SBOM types of every element in rootElement.
 
         In SPDX 3, SBOM type is only available in /Software/Sbom class.
 
@@ -259,7 +259,7 @@ class Spdx3Adapter(SbomAdapter):
 
         sbom_types: list[str] = []
 
-        # A document may have several roots (SPDX 3.0.1 Core/Properties/
+        # A document may have several roots (SPDX 3 Core/Properties/
         # rootElement has no maximum count); check every SBOM among them.
         sboms = [r for r in root_elements if isinstance(r, spdx3.software_Sbom)]
         if not sboms:
@@ -281,9 +281,6 @@ class Spdx3Adapter(SbomAdapter):
             conformance_messages.append(ValidationMessage(error_msg, context))
             return []
 
-        # FSCT 3rd ed. §2.2.1.3 "Type" calls the type optional ("an
-        # aspirational goal"); it is required here, as for a single SBOM, and
-        # for every SBOM (stricter, see README).
         for sbom in sboms:
             types = [t.strip() for t in getattr(sbom, "software_sbomType", [])]
             if not types:
