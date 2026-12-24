@@ -39,6 +39,9 @@ class RuleBasedChecker(BaseChecker):
     probe, when the checker is created. Only rules with the ``requirement``
     provision affect the verdict; the others are only reported. A spec
     without such a rule accepts every valid, complete document.
+
+    The text and HTML reports are made for the registered standards only;
+    for another spec, use the JSON report or the attributes of the checker.
     """
 
     _maturity: int = 0  # Highest maturity level evaluated; 0 is the baseline
@@ -205,7 +208,7 @@ class RuleBasedChecker(BaseChecker):
         try:
             return list(probe(self, **rule.probe.params))
         except ValueError as err:
-            raise ValueError(f"{where}: {err.args[0]}") from err
+            raise ValueError(f"{where}: {err}") from err
 
     def _passes(self, rule: SpecRule) -> bool:
         """
