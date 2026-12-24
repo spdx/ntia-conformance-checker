@@ -25,6 +25,7 @@ from spdx_tools.spdx.parser.parse_anything import parse_file as parse_spdx2_file
 from .constants import (
     DEFAULT_COMPLIANCE_STANDARD,
     DEFAULT_SBOM_SPEC,
+    DEPRECATED_COMPLIANCE_STANDARDS,
     SUPPORTED_COMPLIANCE_STANDARDS,
     SUPPORTED_COMPLIANCE_STANDARDS_DESC,
     SUPPORTED_SBOM_SPECS,
@@ -63,13 +64,17 @@ def get_parsed_args() -> argparse.Namespace:
             f"    {k:<11} {v}"
             for k, v in sorted(SUPPORTED_COMPLIANCE_STANDARDS_DESC.items())
         )
+        + "".join(
+            f"\n    {k:<11} Deprecated; use {v}"
+            for k, v in sorted(DEPRECATED_COMPLIANCE_STANDARDS.items())
+        )
         + "\n\n"
         "  Report output types (for --output):\n"
         + "\n".join(f"    {k:<11} {v}" for k, v in sorted(_OUTPUT_CHOICES.items()))
         + "\n\n"
         "Examples:\n"
         "  sbomcheck sbom.spdx\n"
-        "  sbomcheck -s spdx3 -c fsct3-min -v sbom.json\n"
+        "  sbomcheck -s spdx3 -c fsct3 -v sbom.json\n"
         "  sbomcheck sbom.yaml --output json --output-file report.json\n"
     )
 
@@ -109,6 +114,7 @@ def get_parsed_args() -> argparse.Namespace:
     parser.add_argument(
         "--conform",  # alias of --comply
         dest="comply",
+        choices=sorted(SUPPORTED_COMPLIANCE_STANDARDS),
         help=argparse.SUPPRESS,  # hide from help
     )
     parser.add_argument(

@@ -20,6 +20,20 @@ and this project adheres to [Semantic Versioning][semver].
 - "Dependency relationships provided?" counts `hasOptionalComponent` (SPDX 2
   `OPTIONAL_COMPONENT_OF`) as a dependency relationship, like `contains`; see
   Q6 in `FAQ.md` ([#505])
+- The FSCT3 compliance standard id is `fsct3`, the id of its rule spec:
+  `--comply fsct3`, `SbomChecker(compliance="fsct3")`, and
+  `complianceStandard` in the JSON report, which was `fsct3-min`
+- Compliance standard ids match exactly: `SbomChecker` took any id starting
+  with `fsct3`, such as `fsct3x`, as FSCT3, and now raises `ValueError`;
+  `--conform`, the alias of `--comply`, rejects an unknown id as a usage
+  error (exit code 2), not a traceback
+
+### Deprecated
+
+- The `fsct3-min` compliance standard id; use `fsct3`. It still works: the
+  CLI logs a warning, and `SbomChecker` and `FSCT3Checker` give a
+  `DeprecationWarning`. "Minimum Expected" is one of the maturity levels of
+  FSCT 3rd ed. §2.2, not a separate standard
 
 ### Fixed
 

@@ -4,6 +4,7 @@
 
 """Constants."""
 
+import warnings
 from enum import Enum
 
 SUPPORTED_SBOM_SPECS_DESC = {
@@ -211,11 +212,46 @@ SUPPORTED_COMPLIANCE_STANDARDS_DESC = {
     # "cisasbom2025": "2025 CISA SBOM Minimum Elements",
     # https://www.cisa.gov/resources-tools/resources/2025-minimum-elements-software-bill-materials-sbom
     "bsi": "BSI TR-03183-2 v2.1.0 Cyber Resilience Requirements for Manufacturers and Products",
-    "fsct3-min": "2024 CISA Framing Software Component Transparency (minimum expectation)",
+    "fsct3": "2024 CISA Framing Software Component Transparency (minimum expectation)",
     "ntia": "2021 NTIA SBOM Minimum Elements",
 }
 DEFAULT_COMPLIANCE_STANDARD = "ntia"
-SUPPORTED_COMPLIANCE_STANDARDS = set(SUPPORTED_COMPLIANCE_STANDARDS_DESC.keys())
+
+# Deprecated compliance standard ids, each with the id that replaces it.
+# "fsct3-min" is FSCT3 at its Minimum Expected maturity level (FSCT 3rd ed.
+# §2.2), which is what "fsct3" checks.
+DEPRECATED_COMPLIANCE_STANDARDS: dict[str, str] = {"fsct3-min": "fsct3"}
+
+# Every accepted compliance standard id, deprecated ones included.
+SUPPORTED_COMPLIANCE_STANDARDS = set(SUPPORTED_COMPLIANCE_STANDARDS_DESC) | set(
+    DEPRECATED_COMPLIANCE_STANDARDS
+)
+
+
+def resolve_compliance_standard(compliance: str, stacklevel: int = 2) -> str:
+    """
+    Return the current id for a compliance standard id.
+
+    A deprecated id gives a DeprecationWarning and its replacement; any
+    other id is returned as is.
+
+    Args:
+        compliance: The compliance standard id.
+        stacklevel: Passed to :func:`warnings.warn`, to point at the caller.
+
+    Returns:
+        str: The current compliance standard id.
+    """
+    replacement = DEPRECATED_COMPLIANCE_STANDARDS.get(compliance)
+    if replacement is None:
+        return compliance
+    warnings.warn(
+        f"Compliance standard {compliance!r} is deprecated; use {replacement!r}",
+        DeprecationWarning,
+        stacklevel=stacklevel + 1,
+    )
+    return replacement
+
 
 SUPPORTED_SPDX_VERSIONS = {(2, 2), (2, 3), (3, 0)}  # (Major, Minor)
 SUPPORTED_SPDX2_VERSION_STRINGS = {
