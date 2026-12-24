@@ -57,6 +57,7 @@ Where the FSCT3 checks differ from FSCT3 "minimum expected":
   at least one dependency relationship. FSCT 3rd ed. clause 2.2.2.6
   "Relationship" expects relationships and relationship completeness for the
   primary component and its direct dependencies; completeness is not checked.
+- Not checked: "Cryptographic Hash" (FSCT 3rd ed. §2.2.2.5).
 - Stricter: license and copyright notice are checked for every component;
   clause 2.2.2.7 "License" and clause 2.2.2.8 "Copyright Notice" expect them
   for the primary component only.
@@ -200,7 +201,7 @@ sbomcheck sbom.json --comply fsct3 --mature recommended
 
 `fsct3` has three levels (FSCT 3rd ed. §2.2 "Baseline Attributes"): `0`
 (`minimum`, the default), `1` (`recommended`) and `2` (`aspirational`). An SBOM
-conforms at a level if it meets every requirement up to that level. All FSCT3
+conforms at a level if it meets every checked requirement up to that level. All FSCT3
 checks are currently at level 0, so the higher levels give the same result.
 `bsi` and `ntia` have only level 0. The report states the level when it is not
 the default.
