@@ -15,6 +15,7 @@ import pytest
 
 from ntia_conformance_checker import FSCT3Checker, NTIAChecker, RuleBasedChecker
 from ntia_conformance_checker.model import COMPONENT_ELEMENT_IDS, Finding
+from ntia_conformance_checker.probes._registry import _PROBES
 from ntia_conformance_checker.spec import (
     ProbeRef,
     Provision,
@@ -254,6 +255,45 @@ def test_unusable_spec(compliance: str | Spec, message: str) -> None:
         _check(SPDX3, compliance)
 
 
+@pytest.mark.parametrize(
+    ("error", "raised", "message"),
+    [
+        (ValueError(), ValueError, "'demo', rule SBOM-DEMO-C-001: $"),
+        (ValueError("bad"), ValueError, "'demo', rule SBOM-DEMO-C-001: bad$"),
+        (TypeError("bug"), TypeError, "^bug$"),
+    ],
+)
+def test_probe_error(
+    monkeypatch: pytest.MonkeyPatch,
+    error: Exception,
+    raised: type[Exception],
+    message: str,
+) -> None:
+    """Only a ValueError of a probe is an error of the spec."""
+
+    def probe(_checker: object, attribute: str) -> list[Finding]:
+        raise error
+
+    monkeypatch.setitem(_PROBES, "require_document_attribute", probe)
+    with pytest.raises(raised, match=message):
+        _check(SPDX3, _spec(_rule("author")))
+
+
+def test_element_of_probe_is_listed() -> None:
+    """The element that a probe reads is listed, whatever the rule calls it."""
+    rule = replace(_rule("supplier"), element_id="")
+    assert _check(NO_SUPPLIER, _spec(rule)).MIN_ELEMENTS == ["supplier"]
+
+
+def test_unparsed_document_is_not_compliant(tmp_path: Path) -> None:
+    """A spec without rules does not accept a document that was not parsed."""
+    file = tmp_path / "sbom.json"
+    file.write_text("{}", encoding="utf-8")
+    checker = RuleBasedChecker(str(file), False, _spec(), "spdx3")
+    assert not checker.compliant
+    assert not checker.check_compliance()
+
+
 def _invalid_location(sbom: dict[str, Any]) -> None:
     sbom["packages"][0]["downloadLocation"] = "not a location"
 
@@ -484,8 +524,15 @@ def test_subclass_min_elements_are_kept() -> None:
 
         MIN_ELEMENTS = ["concluded_license"]
 
+    class QuietChecker(NTIAChecker):
+        """NTIA rules, listing no component."""
+
+        MIN_ELEMENTS: list[str] = []
+
     checker = LicenseChecker(str(DATA / SPDX3), sbom_spec="spdx3")
     assert checker.MIN_ELEMENTS == ["concluded_license"]
+    quiet = QuietChecker(str(DATA / NO_SUPPLIER), sbom_spec="spdx3")
+    assert not quiet.MIN_ELEMENTS and not quiet.all_components_without_info
     assert NTIAChecker(str(DATA / SPDX3), sbom_spec="spdx3").MIN_ELEMENTS == [
         "name",
         "version",

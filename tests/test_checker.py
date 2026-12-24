@@ -393,7 +393,7 @@ def test_sbomchecker_spdx3_sbom_types_of_all_sboms(
     # Every /Software/Sbom in rootElement is checked, not only the first one
     filepath = Path(__file__).parent / "data" / "spdx3" / test_file
     sbom = sbom_checker.SbomChecker(
-        str(filepath), sbom_spec="spdx3", compliance="fsct3-min"
+        str(filepath), sbom_spec="spdx3", compliance="fsct3"
     )
     assert [t.rsplit("/", 1)[-1] for t in sbom.sbom_gen_context] == expected
 
