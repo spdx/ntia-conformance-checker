@@ -22,18 +22,18 @@ and this project adheres to [Semantic Versioning][semver].
   Q6 in `FAQ.md` ([#505])
 - The FSCT3 compliance standard id is `fsct3`, the id of its rule spec:
   `--comply fsct3`, `SbomChecker(compliance="fsct3")`, and
-  `complianceStandard` in the JSON report, which was `fsct3-min`
+  `complianceStandard` in the JSON report, which was `fsct3-min` ([#519])
 - Compliance standard ids match exactly: `SbomChecker` took any id starting
   with `fsct3`, such as `fsct3x`, as FSCT3, and now raises `ValueError`;
   `--conform`, the alias of `--comply`, rejects an unknown id as a usage
-  error (exit code 2), not a traceback
+  error (exit code 2), not a traceback ([#519])
 
 ### Deprecated
 
 - The `fsct3-min` compliance standard id; use `fsct3`. It still works: the
   CLI logs a warning, and `SbomChecker` and `FSCT3Checker` give a
   `DeprecationWarning`. "Minimum Expected" is one of the maturity levels of
-  FSCT 3rd ed. §2.2, not a separate standard
+  FSCT 3rd ed. §2.2, not a separate standard ([#519])
 
 ### Fixed
 
@@ -61,6 +61,7 @@ and this project adheres to [Semantic Versioning][semver].
 [#506]: https://github.com/spdx/ntia-conformance-checker/pull/506
 [#507]: https://github.com/spdx/ntia-conformance-checker/pull/507
 [#517]: https://github.com/spdx/ntia-conformance-checker/issues/517
+[#519]: https://github.com/spdx/ntia-conformance-checker/pull/519
 
 ## [6.1.1] - 2026-11-27
 
