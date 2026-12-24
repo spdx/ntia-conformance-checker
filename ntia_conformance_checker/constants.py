@@ -222,10 +222,9 @@ DEFAULT_COMPLIANCE_STANDARD = "ntia"
 # §2.2), which is what "fsct3" checks.
 DEPRECATED_COMPLIANCE_STANDARDS: dict[str, str] = {"fsct3-min": "fsct3"}
 
-# Every accepted compliance standard id, deprecated ones included.
-SUPPORTED_COMPLIANCE_STANDARDS = set(SUPPORTED_COMPLIANCE_STANDARDS_DESC) | set(
-    DEPRECATED_COMPLIANCE_STANDARDS
-)
+# The current compliance standard ids; DEPRECATED_COMPLIANCE_STANDARDS are
+# accepted too.
+SUPPORTED_COMPLIANCE_STANDARDS = set(SUPPORTED_COMPLIANCE_STANDARDS_DESC.keys())
 
 
 def resolve_compliance_standard(compliance: str, stacklevel: int = 2) -> str:

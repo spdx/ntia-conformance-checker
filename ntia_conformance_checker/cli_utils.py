@@ -104,7 +104,9 @@ def get_parsed_args() -> argparse.Namespace:
     parser.add_argument(
         "-c",
         "--comply",
-        choices=sorted(SUPPORTED_COMPLIANCE_STANDARDS),
+        choices=sorted(
+            SUPPORTED_COMPLIANCE_STANDARDS | set(DEPRECATED_COMPLIANCE_STANDARDS)
+        ),
         default=DEFAULT_COMPLIANCE_STANDARD,
         help=(
             "Compliance standards to check against; see below for details "
@@ -114,7 +116,9 @@ def get_parsed_args() -> argparse.Namespace:
     parser.add_argument(
         "--conform",  # alias of --comply
         dest="comply",
-        choices=sorted(SUPPORTED_COMPLIANCE_STANDARDS),
+        choices=sorted(
+            SUPPORTED_COMPLIANCE_STANDARDS | set(DEPRECATED_COMPLIANCE_STANDARDS)
+        ),
         help=argparse.SUPPRESS,  # hide from help
     )
     parser.add_argument(
