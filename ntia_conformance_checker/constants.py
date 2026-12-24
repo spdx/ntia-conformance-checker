@@ -219,7 +219,7 @@ DEFAULT_COMPLIANCE_STANDARD = "ntia"
 
 # Deprecated compliance standard ids, each with the id that replaces it.
 # "fsct3-min" is FSCT3 at its Minimum Expected maturity level (FSCT 3rd ed.
-# §2.2), which is what "fsct3" checks.
+# §2.2), which is what "fsct3" checks by default.
 DEPRECATED_COMPLIANCE_STANDARDS: dict[str, str] = {"fsct3-min": "fsct3"}
 
 # The current compliance standard ids; DEPRECATED_COMPLIANCE_STANDARDS are

@@ -122,6 +122,17 @@ def get_parsed_args() -> argparse.Namespace:
         help=argparse.SUPPRESS,  # hide from help
     )
     parser.add_argument(
+        "-m",
+        "--mature",
+        dest="maturity",
+        metavar="LEVEL",
+        default="0",
+        help=(
+            "Maturity level of the compliance standard to check up to, as a "
+            "number or an id; 0 is the baseline [default: 0]"
+        ),
+    )
+    parser.add_argument(
         "-k",
         "--skip-validation",
         action="store_true",

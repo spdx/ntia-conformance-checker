@@ -23,13 +23,21 @@ and this project adheres to [Semantic Versioning][semver].
   (`probes.CheckerProtocol`). No check or report changes ([#520])
 - `RuleBasedChecker`, a checker whose requirements and verdict come from a
   declarative spec (`rules/*.yaml` or a `Spec`), evaluated at the baseline
-  maturity level
+  maturity level by default
+- `-m`/`--mature LEVEL` in the CLI, and `maturity` in `SbomChecker`,
+  `RuleBasedChecker`, `NTIAChecker` and `FSCT3Checker`, check up to a maturity
+  level of the standard, given by number or id (for `fsct3`: `minimum`,
+  `recommended` or `aspirational`; FSCT 3rd ed. §2.2 "Baseline Attributes").
+  A level that the standard does not have is an error (exit code 2). Reports
+  state the level if it is not the default, 0; JSON has it as `maturityLevel`.
+  All current rules are at level 0
 
 ### Changed
 
 - `NTIAChecker` and `FSCT3Checker` take their requirements from
   `rules/ntia.yaml` and `rules/fsct3.yaml` through `RuleBasedChecker`.
-  Verdicts and reports are unchanged
+  Verdicts and reports are unchanged. A wrong compliance id is now reported
+  before the file is read
 - Rule ids of rule files follow the SBOM requirements ontology, e.g.
   `BOM-NTIA2021-DF-001` and `BOM-FSCT2024-COMP-001`. A rule file sets the
   prefix with `rule_prefix`; without it the id starts with `SBOM-<ID>`

@@ -170,6 +170,11 @@ class BaseChecker(ABC):
         """Conformance messages from compliance/conformance checks."""
         return self._conformance_messages
 
+    @property
+    def maturity(self) -> int:
+        """The ordinal of the highest maturity level evaluated; 0 is the baseline."""
+        return 0
+
     @abstractmethod
     def check_compliance(self) -> bool:
         """Abstract method to check compliance/conformance."""
@@ -576,6 +581,15 @@ class BaseChecker(ABC):
                 f"{', '.join([name for name, _ in components])}"
             )
 
+    def _maturity_label(self) -> str:
+        """
+        Get the maturity level to state in the text and HTML reports.
+
+        Returns:
+            str: The level, or empty to state none.
+        """
+        return ""
+
     def print_table_output(self, verbose: bool = False) -> None:
         """
         Print element-by-element result table.
@@ -599,6 +613,7 @@ class BaseChecker(ABC):
             missing_element_ids=getattr(self, "missing_element_ids", set()),
             floating_component_ids=getattr(self, "floating_component_ids", set()),
             components_evaluated=self.components_evaluated,
+            maturity=self._maturity_label(),
         )
 
         print(report_text(report_context, verbose))
@@ -623,6 +638,7 @@ class BaseChecker(ABC):
             missing_element_ids=getattr(self, "missing_element_ids", set()),
             floating_component_ids=getattr(self, "floating_component_ids", set()),
             components_evaluated=self.components_evaluated,
+            maturity=self._maturity_label(),
         )
 
         return report_html(report_context, verbose=True)

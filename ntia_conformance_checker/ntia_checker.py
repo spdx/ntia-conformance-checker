@@ -21,6 +21,8 @@ class NTIAChecker(RuleBasedChecker):
         https://www.ntia.gov/report/2021/minimum-elements-software-bill-materials-sbom
     """
 
+    MIN_ELEMENTS = ["name", "version", "identifier", "supplier"]
+
     _ELEMENT_ORDER = (
         "name",
         "version",
@@ -31,12 +33,13 @@ class NTIAChecker(RuleBasedChecker):
         "dependency_relationship",
     )
 
-    def __init__(
+    def __init__(  # pylint: disable=too-many-arguments,too-many-positional-arguments
         self,
         file: str,
         validate: bool = True,
         compliance: str = "ntia",
         sbom_spec: str = "spdx2",
+        maturity: int | str = 0,
     ) -> None:
         """
         Initialize the NTIA Minimum Element Checker.
@@ -46,16 +49,22 @@ class NTIAChecker(RuleBasedChecker):
             validate (bool): Whether to validate the file.
             compliance (str): The compliance standard to be used.
             sbom_spec (str): The SBOM specification to be used.
+            maturity (int | str): The maturity level to check. NTIA has only
+                the baseline, 0.
 
         Raises:
-            ValueError: If ``compliance`` is not ``ntia``, or ``sbom_spec`` is
-                not supported.
+            ValueError: If ``compliance`` is not ``ntia``, ``sbom_spec`` is not
+                supported, or ``maturity`` is not the baseline.
         """
         if compliance not in {"ntia"}:
             raise ValueError("Only NTIA Minimum Element compliance is supported.")
 
         super().__init__(
-            file=file, validate=validate, compliance=compliance, sbom_spec=sbom_spec
+            file=file,
+            validate=validate,
+            compliance=compliance,
+            sbom_spec=sbom_spec,
+            maturity=maturity,
         )
 
     def check_ntia_minimum_elements_compliance(self) -> bool:
