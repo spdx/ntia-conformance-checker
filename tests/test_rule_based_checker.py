@@ -271,6 +271,8 @@ def test_standard_checkers_report_order(
     assert [label for label, _ in checker.table_elements] == rows
     assert checker.MIN_ELEMENTS == checker_cls.MIN_ELEMENTS == min_elements
     in_spec_order = _check(path, checker.spec.id)
+    # The class list names what the rule file requires of components.
+    assert sorted(in_spec_order.MIN_ELEMENTS) == sorted(min_elements)
     assert sorted(in_spec_order.table_elements) == sorted(checker.table_elements)
     assert in_spec_order.table_elements != checker.table_elements
 
