@@ -59,7 +59,7 @@ jobs:
     # the action installs Pitloom and its dependencies into this Python.
     - name: Embed SBOM into wheel
       if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.14'
-      uses: bact/pitloom@fd0639031918fde2dbb288f0086bbf5414b948d1  # v0.24.0
+      uses: bact/pitloom@814b534cf6ea3b3313e2c2f8a5b8ee5b7adaf838  # v0.25.2
       with:
         embed-wheel: "dist/*.whl"
         project-path: "."
