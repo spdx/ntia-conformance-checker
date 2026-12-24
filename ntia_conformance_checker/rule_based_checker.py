@@ -74,8 +74,9 @@ class RuleBasedChecker(BaseChecker):
         )
         self._check_rule_ids()
         # BaseChecker.__init__ reads MIN_ELEMENTS to list the components
-        # that miss information.
-        self.MIN_ELEMENTS = self._min_elements()  # pylint: disable=invalid-name
+        # that miss information; a subclass may set its own.
+        if not self.MIN_ELEMENTS:
+            self.MIN_ELEMENTS = self._min_elements()  # pylint: disable=invalid-name
 
         super().__init__(
             file=file, validate=validate, compliance=self._spec.id, sbom_spec=sbom_spec
