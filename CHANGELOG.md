@@ -20,6 +20,10 @@ and this project adheres to [Semantic Versioning][semver].
 - "Dependency relationships provided?" counts `hasOptionalComponent` (SPDX 2
   `OPTIONAL_COMPONENT_OF`) as a dependency relationship, like `contains`; see
   Q6 in `FAQ.md` ([#505])
+- Rule slugs in `rules/ntia.yaml` and `rules/fsct3.yaml` follow the BOM
+  vocabulary 0.3.0-dev (<https://w3id.org/bom/>): `<spec>-<term>-missing`,
+  e.g. `fsct3-supplier-name-missing` is now `fsct3-component-supplier-missing`.
+  No report shows a slug yet
 
 ### Fixed
 
