@@ -23,7 +23,7 @@ and this project adheres to [Semantic Versioning][semver].
   (`probes.CheckerProtocol`). No check or report changes ([#520])
 - `RuleBasedChecker`, a checker whose requirements and verdict come from a
   declarative spec (`rules/*.yaml` or a `Spec`), evaluated at the baseline
-  maturity level by default
+  maturity level by default ([#524])
 - `-m`/`--mature LEVEL` in the CLI, and `maturity` in `SbomChecker`,
   `RuleBasedChecker`, `NTIAChecker` and `FSCT3Checker`, check up to a maturity
   level of the standard, given by number or id (for `fsct3`: `minimum`,
@@ -31,6 +31,7 @@ and this project adheres to [Semantic Versioning][semver].
   A level that the standard does not have is an error (exit code 2). Reports
   state the level if it is not the default, 0; JSON has it as `maturityLevel`.
   All current rules are at level 0, and a report for a higher level says so
+  ([#526])
 - `RuleBasedChecker.rule_results()` gives the outcome of every rule of the
   standard (`present`, `missing`, `not-applicable`, `out-of-scope` or
   `not-checked`) with its findings. JSON reports for `ntia` and `fsct3` list
@@ -46,7 +47,7 @@ and this project adheres to [Semantic Versioning][semver].
   Verdicts and reports are unchanged. A wrong compliance id is now reported
   before the file is read. The rules are evaluated once, when the checker is
   created: changing a `components_without_*` list afterwards does not change
-  what `check_compliance()` returns
+  what `check_compliance()` returns ([#525])
 - Rule ids of rule files follow the BOM requirements ontology
   (<https://w3id.org/bom>), e.g.
   `BOM-NTIA2021-DF-001` and `BOM-FSCT2024-COMP-001`. A rule file sets the
@@ -105,6 +106,9 @@ and this project adheres to [Semantic Versioning][semver].
 [#519]: https://github.com/spdx/ntia-conformance-checker/pull/519
 [#520]: https://github.com/spdx/ntia-conformance-checker/pull/520
 [#522]: https://github.com/spdx/ntia-conformance-checker/pull/522
+[#524]: https://github.com/spdx/ntia-conformance-checker/pull/524
+[#525]: https://github.com/spdx/ntia-conformance-checker/pull/525
+[#526]: https://github.com/spdx/ntia-conformance-checker/pull/526
 
 ## [6.1.1] - 2026-11-27
 
