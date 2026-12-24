@@ -36,9 +36,9 @@ and this project adheres to [Semantic Versioning][semver].
 ### Changed
 
 - `NTIAChecker` and `FSCT3Checker` take their requirements from
-  `rules/ntia.yaml` and `rules/fsct3.yaml` through `RuleBasedChecker`.
-  Verdicts and reports are unchanged. A wrong compliance id is now reported
-  before the file is read. The rules are evaluated once, when the checker is
+  `rules/ntia.yaml` and `rules/fsct3.yaml` through `RuleBasedChecker`. A wrong
+  compliance id is now reported before the file is read. The rules are
+  evaluated once, when the checker is
   created: changing a `components_without_*` list afterwards does not change
   what `check_compliance()` returns ([#525])
 - Rule ids of rule files follow the BOM vocabulary 0.3.0-dev
@@ -50,8 +50,8 @@ and this project adheres to [Semantic Versioning][semver].
   SPDX 2 SBOM that meets the other requirements, now conforms
 - "Other Unique Identifiers" is recommended, not required, for `ntia` (NTIA 2021
   IV. Minimum Elements > Data Fields: "should be used if they exist")
-- The text and HTML reports show a failed recommendation as
-  `False (recommended, not required)`, and list components that miss
+- For `ntia` and `fsct3`, the text and HTML reports show a failed
+  recommendation as `False (recommended, not required)`, and list components that miss
   recommended information under "Missing recommended information in these
   components:". That list is `components_without_advisory_info`;
   `all_components_without_info` has only required information

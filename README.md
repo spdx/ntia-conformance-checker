@@ -66,8 +66,11 @@ Where the FSCT3 checks differ from FSCT3 "minimum expected":
 - Stricter: SBOM type is recommended; §2.2.1.3 "Type" calls it optional and an
   aspirational goal. An SBOM without a type can conform.
 
-An SBOM that lacks only recommended information conforms. The text and HTML
-reports show a recommendation that is not met as
+`fsct3` requires a unique identifier (FSCT 3rd ed. §2.2.2.4 "Unique
+Identifier").
+
+An SBOM that lacks only recommended information conforms. For `ntia` and
+`fsct3`, the text and HTML reports show a recommendation that is not met as
 `False (recommended, not required)`.
 
 BSI TR-03183-2 introduces stricter requirements for component files and relationships, including:

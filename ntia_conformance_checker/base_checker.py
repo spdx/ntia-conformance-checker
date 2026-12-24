@@ -617,7 +617,9 @@ class BaseChecker(ABC):
             requirement_results=getattr(self, "table_elements", []),
             advisory_rows=self._advisory_rows,
             components_without_info=getattr(self, "all_components_without_info", []),
-            components_without_advisory_info=self.components_without_advisory_info,
+            components_without_advisory_info=getattr(
+                self, "components_without_advisory_info", []
+            ),
             validation_messages=self._validation_messages,
             conformance_messages=self._conformance_messages,
             parsing_errors=self._parsing_errors,
@@ -644,7 +646,9 @@ class BaseChecker(ABC):
             requirement_results=getattr(self, "table_elements", []),
             advisory_rows=self._advisory_rows,
             components_without_info=getattr(self, "all_components_without_info", []),
-            components_without_advisory_info=self.components_without_advisory_info,
+            components_without_advisory_info=getattr(
+                self, "components_without_advisory_info", []
+            ),
             validation_messages=self._validation_messages,
             conformance_messages=self._conformance_messages,
             parsing_errors=self._parsing_errors,

@@ -208,6 +208,25 @@ def test_maturity_level(  # pylint: disable=too-many-arguments,too-many-position
     assert result["isConformant"] is compliant
 
 
+@pytest.mark.parametrize(
+    ("provisions", "required", "advisory"),
+    [
+        (("requirement", "recommendation"), True, False),
+        (("requirement", "permission"), True, False),
+        (("recommendation", "permission"), False, True),
+        (("permission",), False, False),
+    ],
+)
+def test_strongest_provision_decides_the_list(
+    provisions: tuple[Provision, ...], required: bool, advisory: bool
+) -> None:
+    """Information is listed once, under the strongest provision about it."""
+    rules = [_rule("supplier", p, number=n) for n, p in enumerate(provisions, 1)]
+    checker = _check(NO_SUPPLIER, _spec(*rules))
+    assert bool(checker.all_components_without_info) is required
+    assert bool(checker.components_without_advisory_info) is advisory
+
+
 def test_advisory_rule_above_baseline_does_not_block() -> None:
     """A recommendation at a higher level is reported but does not block."""
     checker = RuleBasedChecker(
