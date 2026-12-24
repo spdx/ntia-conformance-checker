@@ -6,6 +6,8 @@
 
 from __future__ import annotations
 
+import inspect
+
 from .base_checker import _COMPONENT_ELEMENT_ATTRS, BaseChecker
 from .constants import DEFAULT_SBOM_SPEC
 from .model import COMPONENT_ELEMENT_IDS, Finding
@@ -196,8 +198,13 @@ class RuleBasedChecker(BaseChecker):
         if rule.probe is None:
             raise ValueError(f"{where}: active rule has no probe")
         try:
-            return list(lookup(rule.probe.name)(self, **rule.probe.params))
-        except (KeyError, TypeError, ValueError) as err:
+            probe = lookup(rule.probe.name)
+            inspect.signature(probe).bind(self, **rule.probe.params)
+        except (KeyError, TypeError) as err:  # no such probe, or wrong parameters
+            raise ValueError(f"{where}: {err.args[0]}") from err
+        try:
+            return list(probe(self, **rule.probe.params))
+        except ValueError as err:
             raise ValueError(f"{where}: {err.args[0]}") from err
 
     def _passes(self, rule: SpecRule) -> bool:
