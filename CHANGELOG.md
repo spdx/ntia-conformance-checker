@@ -38,7 +38,8 @@ and this project adheres to [Semantic Versioning][semver].
   `rules/ntia.yaml` and `rules/fsct3.yaml` through `RuleBasedChecker`.
   Verdicts and reports are unchanged. A wrong compliance id is now reported
   before the file is read
-- Rule ids of rule files follow the SBOM requirements ontology, e.g.
+- Rule ids of rule files follow the BOM requirements ontology
+  (<https://w3id.org/bom>), e.g.
   `BOM-NTIA2021-DF-001` and `BOM-FSCT2024-COMP-001`. A rule file sets the
   prefix with `rule_prefix`; without it the id starts with `SBOM-<ID>`
 - "Dependency relationships provided?" counts `hasOptionalComponent` (SPDX 2

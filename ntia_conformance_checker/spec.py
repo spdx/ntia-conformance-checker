@@ -23,7 +23,7 @@ output format (text table, JSON, SARIF, future OSCAL):
   no rule-specific URL), the categories and rules, and the taxonomy names.
 
 Rule identifiers follow the ``[SPEC]-[CATEGORY]-[NNN]`` convention of the
-SBOM requirements ontology (https://w3id.org/sbom), e.g.
+BOM requirements ontology (https://w3id.org/bom), e.g.
 ``BOM-NTIA2021-DF-001``.  ``SPEC`` is :attr:`Spec.rule_prefix`, or ``SBOM-``
 plus the uppercased :attr:`Spec.id` when that is empty -- the edition is part
 of the id because each edition is a distinct standard with its own
@@ -351,7 +351,7 @@ class Spec:
 
     rule_prefix: str = ""
     """Prefix of every rule id, e.g. ``"BOM-NTIA2021"`` (source-spec token and
-    edition year, as in the SBOM requirements ontology).  Empty selects the
+    edition year, as in the BOM requirements ontology).  Empty selects the
     default ``SBOM-<ID>`` form."""
 
     uri: str = ""
