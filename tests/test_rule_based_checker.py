@@ -326,8 +326,15 @@ def test_subclass_min_elements_are_kept() -> None:
 
         MIN_ELEMENTS = ["concluded_license"]
 
+    class QuietChecker(NTIAChecker):
+        """NTIA rules, listing no component."""
+
+        MIN_ELEMENTS: list[str] = []
+
     checker = LicenseChecker(str(DATA / SPDX3), sbom_spec="spdx3")
     assert checker.MIN_ELEMENTS == ["concluded_license"]
+    quiet = QuietChecker(str(DATA / NO_SUPPLIER), sbom_spec="spdx3")
+    assert not quiet.MIN_ELEMENTS and not quiet.all_components_without_info
     assert NTIAChecker(str(DATA / SPDX3), sbom_spec="spdx3").MIN_ELEMENTS == [
         "name",
         "version",
