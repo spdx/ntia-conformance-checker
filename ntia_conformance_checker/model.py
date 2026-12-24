@@ -55,12 +55,14 @@ Outcome = Literal["present", "missing", "not-applicable", "out-of-scope", "not-c
 """Result of one rule on one SBOM.
 
 * ``present`` / ``missing`` -- the rule was checked and nothing / something is
-  missing.
+  missing. A rule is also ``missing`` if the SBOM could not be parsed or has
+  no component to check.
 * ``not-applicable`` -- the standard does not cover the SBOM's specification
   (:attr:`Spec.sbom_specs`).
 * ``out-of-scope`` -- the rule is above the evaluated maturity level.
 * ``not-checked`` -- the checker has no check for the rule
-  (:attr:`SpecRule.status` is not ``active``), whatever the maturity level.
+  (:attr:`SpecRule.status` is not ``active``), whatever the maturity level
+  and the SBOM's specification.
 """
 
 

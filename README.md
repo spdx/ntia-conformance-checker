@@ -184,7 +184,9 @@ For `ntia` and `fsct3`, `ruleResults` in the JSON lists every rule of the
 standard with its outcome: `present`, `missing` (with what is missing),
 `not-applicable` (the standard does not cover the SBOM's specification),
 `out-of-scope` (the rule is above the maturity level) or `not-checked` (the
-tool has no check for the rule yet).
+tool has no check for the rule yet). A rule without a check is `not-checked`
+on any SBOM. A checked rule is `missing` if the SBOM cannot be parsed or has
+no component to check.
 
 To analyze an SPDX 3 JSON file, run:
 
