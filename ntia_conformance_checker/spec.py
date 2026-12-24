@@ -460,9 +460,10 @@ class Spec:
         Raises:
             ValueError: If the spec does not declare the level.
         """
-        for mat in self.maturity_levels:
-            if str(level) in {str(mat.level), mat.id}:
-                return mat.level
+        for key in ("level", "id"):  # An ordinal wins over an equal id.
+            for mat in self.maturity_levels:
+                if str(level) == str(getattr(mat, key)):
+                    return mat.level
         levels = sorted(self.maturity_levels, key=lambda mat: mat.level)
         if len(levels) == 1:
             raise ValueError(
