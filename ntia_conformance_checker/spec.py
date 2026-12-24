@@ -459,6 +459,30 @@ class Spec:
         """Declared maturity ordinals, ascending -- the valid assessment targets."""
         return tuple(sorted(m.level for m in self.maturity_levels))
 
+    def resolve_maturity(self, level: int | str) -> int:
+        """
+        Get the ordinal of a maturity level given by ordinal or id.
+
+        Args:
+            level: The ordinal, as a number or text, or the id of a level in
+                :attr:`maturity_levels`. An id matches exactly.
+
+        Returns:
+            int: The ordinal of the level.
+
+        Raises:
+            ValueError: If the spec does not declare the level.
+        """
+        for mat in self.maturity_levels:
+            if str(level) in {str(mat.level), mat.id}:
+                return mat.level
+        levels = sorted(self.maturity_levels, key=lambda mat: mat.level)
+        choices = ", ".join(f"{mat.level} ({mat.id})" for mat in levels)
+        raise ValueError(
+            f"Unknown maturity level {str(level)!r} for compliance standard "
+            f"{self.id!r}; choose from {choices}"
+        )
+
     # -- Rule selection ---------------------------------------------------
 
     @staticmethod

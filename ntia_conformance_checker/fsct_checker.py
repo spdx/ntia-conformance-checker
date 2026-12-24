@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 from .constants import resolve_compliance_standard
+from .registry import resolve_maturity
 from .rule_based_checker import RuleBasedChecker
 
 
@@ -17,15 +18,26 @@ class FSCT3Checker(RuleBasedChecker):
     Framing Software Component Transparency:
     Establishing a Common Software Bill of Materials (SBOM) Third Edition.
 
-    There are three maturity levels (Minimum Expected, Recommended Practice,
-    and Aspirational Goal) for content provided in Attribute entries.
+    There are three maturity levels for content provided in Attribute entries:
+    Minimum Expected (0, ``minimum``), Recommended Practice (1,
+    ``recommended``) and Aspirational Goal (2, ``aspirational``); see
+    FSCT 3rd ed. §2.2 "Baseline Attributes".
 
-    This checker currently only checks for Minimum Expected maturity level.
-    The requirements are the rules of ``rules/fsct3.yaml``.
+    The requirements are the rules of ``rules/fsct3.yaml``. All its active
+    rules are at level 0, so the higher levels check the same requirements.
 
     See:
         https://www.cisa.gov/resources-tools/resources/framing-software-component-transparency-2024
     """
+
+    MIN_ELEMENTS = [
+        "name",
+        "version",
+        "identifier",
+        "supplier",
+        "concluded_license",
+        "copyright_text",
+    ]
 
     _ELEMENT_ORDER = (
         "name",
@@ -40,12 +52,13 @@ class FSCT3Checker(RuleBasedChecker):
         "dependency_relationship",
     )
 
-    def __init__(
+    def __init__(  # pylint: disable=too-many-arguments,too-many-positional-arguments
         self,
         file: str,
         validate: bool = True,
         compliance: str = "fsct3",
         sbom_spec: str = "spdx2",
+        maturity: int | str = 0,
     ) -> None:
         """
         Initialize the FSCTv3 checker.
@@ -55,15 +68,22 @@ class FSCT3Checker(RuleBasedChecker):
             validate (bool): Whether to validate the file.
             compliance (str): The compliance standard to be used.
             sbom_spec (str): The SBOM specification to be used.
+            maturity (int | str): The ordinal or the id of the highest
+                maturity level to check.
 
         Raises:
-            ValueError: If ``compliance`` is not ``fsct3``, or ``sbom_spec`` is
-                not supported.
+            ValueError: If ``compliance`` is not ``fsct3``, ``sbom_spec`` is not
+                supported, or ``maturity`` is not a level of the standard; the
+                deprecated ``fsct3-min`` has only level 0.
         """
-        compliance = resolve_compliance_standard(compliance, stacklevel=2)
-        if compliance not in {"fsct3"}:
+        standard = resolve_compliance_standard(compliance, stacklevel=2)
+        if standard not in {"fsct3"}:
             raise ValueError("Only FSCTv3 Minimum Expected compliance is supported.")
 
         super().__init__(
-            file=file, validate=validate, compliance=compliance, sbom_spec=sbom_spec
+            file=file,
+            validate=validate,
+            compliance=standard,
+            sbom_spec=sbom_spec,
+            maturity=resolve_maturity(compliance, maturity),
         )
