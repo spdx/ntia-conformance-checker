@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import copy
 import dataclasses
+import json
 import pickle
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -34,6 +35,8 @@ from ntia_conformance_checker.spec_loader import (
 )
 
 _RULES_DIR = Path(registry.__file__).parent / "rules"
+# Rule ids of the SBOM requirements ontology, the source of truth for them
+_ONTOLOGY = Path(__file__).parent / "data" / "ontology_rules.json"
 
 if TYPE_CHECKING:
     from ntia_conformance_checker.model import Finding
@@ -270,6 +273,11 @@ _REJECTED = {
     "bad status": _with("status: enabled"),
     "undeclared maturity": _with("maturity: 1"),
     "bad spec id token": _GOOD.replace("id: demo", "id: Demo-3"),
+    "lowercase rule_prefix": _GOOD.replace("id: demo", "id: demo\n  rule_prefix: bom"),
+    "rule_prefix trailing hyphen": _GOOD.replace(
+        "id: demo", "id: demo\n  rule_prefix: BOM-"
+    ),
+    "rule_prefix null": _GOOD.replace("id: demo", "id: demo\n  rule_prefix:"),
     "unknown category": _GOOD.replace("spec_category: c", "spec_category: nope"),
     "unregistered probe": _GOOD.replace("require_document_attribute", "nope"),
     "unknown element_id": _with("element_id: bogus"),
@@ -500,3 +508,17 @@ def test_shipped_catalogue_is_pinned(spec_id: str) -> None:
         for r in spec.rules
     ]
     assert got == [x.strip() for x in _CATALOGUE[spec_id].split(",")]
+
+
+@pytest.mark.parametrize("spec_id", ["ntia", "fsct3"])
+def test_rule_ids_are_in_the_ontology_snapshot(spec_id: str) -> None:
+    spec = get_spec(spec_id)
+    ids = {spec.rule_id(r) for r in spec.rules if r.status != "tbd"}
+    known = set(json.loads(_ONTOLOGY.read_text(encoding="utf-8"))[spec_id])
+    assert ids and not ids - known
+
+
+def test_loader_rule_prefix(tmp_path: Path) -> None:
+    text = _GOOD.replace("id: demo", "id: demo\n  rule_prefix: BOM-DEMO2026")
+    s = load_spec(_write(tmp_path, text))
+    assert s.rule_id(s.rules[0]) == "BOM-DEMO2026-C-001"

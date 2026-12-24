@@ -11,6 +11,7 @@
 
 spec:
   id: fsct3
+  rule_prefix: BOM-FSCT2024
   title: 2024 CISA Framing Software Component Transparency (minimum expectation)
   uri: https://www.cisa.gov/resources-tools/resources/framing-software-component-transparency-2024
   taxonomies:
@@ -111,12 +112,12 @@ rules:
     warning: An SBOM should identify a primary component.
     status: catalogue-only
 
-  # SBOM-FSCT3-META-005 is a stop-gap: FSCT §2.2.2.6 ("Relationship") wants a
+  # BOM-FSCT2024-META-005 is a stop-gap: FSCT §2.2.2.6 ("Relationship") wants a
   # per-component relationship + completeness assertion, which we treat
-  # as catalogue-only (SBOM-FSCT3-COMP-006).  Until that lands, we fall back to
+  # as catalogue-only (BOM-FSCT2024-COMP-006).  Until that lands, we fall back to
   # the NTIA-inherited document-level check "the SBOM declares at least
-  # one dependency relationship".  When SBOM-FSCT3-COMP-006 becomes active,
-  # this META-05 rule should be retired.
+  # one dependency relationship".  When BOM-FSCT2024-COMP-006 becomes active,
+  # this META-005 rule should be retired.
   - number: 5
     slug: fsct3-dependency-relationships-missing
     spec_category: sbom-meta-information

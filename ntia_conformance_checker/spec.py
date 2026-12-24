@@ -22,10 +22,12 @@ output format (text table, JSON, SARIF, future OSCAL):
   standard id/title, general help URL (used as a fallback when a rule has
   no rule-specific URL), the categories and rules, and the taxonomy names.
 
-Rule identifiers follow the ``SBOM-[SPEC]-[CATEGORY]-[NNN]`` convention
-documented in ``RULES.md``.  ``SPEC`` is the uppercased :attr:`Spec.id`
-(e.g. ``NTIA``, ``FSCT3``) -- the edition is part of the id because each
-edition is a distinct standard with its own requirements; ``CATEGORY`` is
+Rule identifiers follow the ``[SPEC]-[CATEGORY]-[NNN]`` convention of the
+SBOM requirements ontology (https://w3id.org/sbom), e.g.
+``BOM-NTIA2021-DF-001``.  ``SPEC`` is :attr:`Spec.rule_prefix`, or ``SBOM-``
+plus the uppercased :attr:`Spec.id` when that is empty -- the edition is part
+of the id because each edition is a distinct standard with its own
+requirements; ``CATEGORY`` is
 :attr:`SpecCategory.code` (e.g. ``DF``, ``COMP``); ``NNN`` is
 :attr:`SpecRule.number` zero-padded to three digits.
 """
@@ -161,7 +163,7 @@ class SpecCategory:
 
     code: str
     """Uppercase short, hyphen-free token used as the ``CATEGORY`` segment of
-    a rule id.  Example: ``"DF"`` -> ``SBOM-NTIA-DF-001``."""
+    a rule id.  Example: ``"DF"`` -> ``BOM-NTIA2021-DF-001``."""
 
     title: str
     """Human-readable category title.  Example: ``"Data Fields"``."""
@@ -339,13 +341,18 @@ class Spec:
     id: str
     """Compliance-standard identifier, e.g. ``"ntia"`` / ``"fsct3"``.  Registry
     key, YAML filename, and the value emitted in SARIF
-    ``run.properties.complianceStandard``.  Its uppercase form is the ``SPEC``
-    segment of every rule id, so it must be a hyphen-free, uppercase-safe
-    token (lowercase ASCII letters/digits, starting with a letter)."""
+    ``run.properties.complianceStandard``.  Its uppercase form is used in rule
+    ids when :attr:`rule_prefix` is empty, so it must be a hyphen-free,
+    uppercase-safe token (lowercase ASCII letters/digits, starting with a letter)."""
 
     title: str
     """Human-readable standard name, e.g. ``"2021 NTIA SBOM Minimum
     Elements"``."""
+
+    rule_prefix: str = ""
+    """Prefix of every rule id, e.g. ``"BOM-NTIA2021"`` (source-spec token and
+    edition year, as in the SBOM requirements ontology).  Empty selects the
+    default ``SBOM-<ID>`` form."""
 
     uri: str = ""
     """General documentation URL for the standard.  Used as the fallback
@@ -420,12 +427,14 @@ class Spec:
         return "".join(seg.capitalize() for seg in rule.slug.split("-"))
 
     def rule_id(self, rule: SpecRule) -> str:
-        """Compose the canonical ``SBOM-[SPEC]-[CAT]-[NNN]`` rule id.
+        """Compose the rule id ``[SPEC]-[CAT]-[NNN]``.
 
-        The ``SPEC`` segment is :attr:`id` uppercased.
+        The ``SPEC`` segment is :attr:`rule_prefix`, or ``SBOM-`` plus
+        :attr:`id` uppercased when that is empty.
         """
         cat = self.category(rule.spec_category)
-        return f"SBOM-{self.id.upper()}-{cat.code}-{rule.number:03d}"
+        prefix = self.rule_prefix or f"SBOM-{self.id.upper()}"
+        return f"{prefix}-{cat.code}-{rule.number:03d}"
 
     def rule_uri(self, rule: SpecRule) -> str:
         """Rule's source-spec clause URL if set, otherwise the standard URL."""

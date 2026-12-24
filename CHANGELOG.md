@@ -30,6 +30,9 @@ and this project adheres to [Semantic Versioning][semver].
 - `NTIAChecker` and `FSCT3Checker` take their requirements from
   `rules/ntia.yaml` and `rules/fsct3.yaml` through `RuleBasedChecker`.
   Verdicts and reports are unchanged
+- Rule ids of rule files follow the SBOM requirements ontology, e.g.
+  `BOM-NTIA2021-DF-001` and `BOM-FSCT2024-COMP-001`. A rule file sets the
+  prefix with `rule_prefix`; without it the id starts with `SBOM-<ID>`
 - "Dependency relationships provided?" counts `hasOptionalComponent` (SPDX 2
   `OPTIONAL_COMPONENT_OF`) as a dependency relationship, like `contains`; see
   Q6 in `FAQ.md` ([#505])

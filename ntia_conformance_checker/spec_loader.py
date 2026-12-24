@@ -11,7 +11,8 @@ the schema:
 .. code-block:: yaml
 
     spec:
-        id: ntia                                 # machine id; uppercased -> SPEC segment
+        id: ntia                                 # machine id; lowercase, hyphen-free
+        rule_prefix: BOM-NTIA2021                # optional; default SBOM-<ID>
         title: 2021 NTIA SBOM Minimum Elements
         uri: https://...
         taxonomies:                              # output-format-agnostic names
@@ -29,7 +30,7 @@ the schema:
           id: required
           title: Required
 
-    rules:                                       # id SBOM-NTIA-DF-001 is derived
+    rules:                                       # id BOM-NTIA2021-DF-001 is derived
         - number: 1
           slug: ntia-component-supplier-missing   # finding-framed; report_name derived
           spec_category: data-fields
@@ -87,11 +88,12 @@ _RULE_ALLOWED = {f.name for f in fields(SpecRule)} - {"probe"}
 _STATUS_VALUES: frozenset[str] = frozenset(get_args(Status))
 _PROVISION_VALUES: frozenset[str] = frozenset(get_args(Provision))
 
-# spec_id is uppercased into the SPEC segment of every rule id, so it must be a
+# Without a rule_prefix, spec_id is uppercased into rule ids, so it must be a
 # hyphen-free, uppercase-safe token (start with a letter, then letters/digits).
 _SPEC_ID_RE = re.compile(r"^[a-z][a-z0-9]*$")
 _KEBAB_RE = re.compile(r"^[a-z][a-z0-9]*(-[a-z0-9]+)*$")  # category id, rule slug
 _CATEGORY_CODE_RE = re.compile(r"^[A-Z][A-Z0-9]*$")  # CATEGORY segment of a rule id
+_RULE_PREFIX_RE = re.compile(r"^[A-Z][A-Z0-9]*(-[A-Z0-9]+)*$")  # e.g. BOM-NTIA2021
 
 
 def load_spec(path: str | Path) -> Spec:
@@ -130,6 +132,14 @@ def load_spec(path: str | Path) -> Spec:
         )
 
     taxonomies = _build_taxonomies(spec_block.pop("taxonomies", None), yaml_path)
+    prefix = spec_block.get("rule_prefix", "")
+    if not isinstance(prefix, str) or (
+        prefix and not _RULE_PREFIX_RE.fullmatch(prefix)
+    ):
+        raise SpecLoadError(
+            f"{yaml_path}: spec rule_prefix must match {_RULE_PREFIX_RE.pattern!r}; "
+            f"got {prefix!r}"
+        )
     categories = tuple(
         _build_category(c, yaml_path)
         for c in _require_list(raw, "categories", yaml_path)
