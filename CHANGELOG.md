@@ -26,6 +26,14 @@ and this project adheres to [Semantic Versioning][semver].
 - `--comply bsi` on SPDX 2 input reports why it fails: BSI TR-03183-2
   v2.1.0 §4 "SBOM formats" requires SPDX 3.0.1 or higher. The format is the
   only requirement listed, and the other checks are skipped ([#502])
+- BSI "Distribution Filenames" no longer fails a component with no
+  distribution artifact link, such as a logical component; BSI TR-03183-2
+  v2.1.0 §3.2.2 does not require a filename for one. A link that does not
+  lead to a file in the SBOM still fails, and so does a package whose own
+  purpose is executable or archive. The hash and structured property
+  checks already skip such components. An advisory message lists the
+  skipped components, as an executable or archive file needs its filename
+  (§5.2.2) ([#503])
 - The HTML report escapes text from the SBOM and the command line, such as
   names, IDs, file names and error messages ([#506])
 - A report file that cannot be written (`--output-file`) exits with 2, not
@@ -46,6 +54,7 @@ and this project adheres to [Semantic Versioning][semver].
   provided?" is true only when every `Sbom` has a type ([#509])
 
 [#502]: https://github.com/spdx/ntia-conformance-checker/pull/502
+[#503]: https://github.com/spdx/ntia-conformance-checker/pull/503
 [#505]: https://github.com/spdx/ntia-conformance-checker/pull/505
 [#506]: https://github.com/spdx/ntia-conformance-checker/pull/506
 [#507]: https://github.com/spdx/ntia-conformance-checker/pull/507
