@@ -23,7 +23,12 @@ and this project adheres to [Semantic Versioning][semver].
   (`probes.CheckerProtocol`). No check or report changes ([#520])
 - `RuleBasedChecker`, a checker whose requirements and verdict come from a
   declarative spec (`rules/*.yaml` or a `Spec`), evaluated at the baseline
+<<<<<<< HEAD
   maturity level
+=======
+  maturity level. The command line and `SbomChecker` do not use it yet
+  ([#524])
+>>>>>>> rule-based-checker
 
 ### Changed
 
@@ -86,7 +91,11 @@ and this project adheres to [Semantic Versioning][semver].
 [#517]: https://github.com/spdx/ntia-conformance-checker/issues/517
 [#519]: https://github.com/spdx/ntia-conformance-checker/pull/519
 [#520]: https://github.com/spdx/ntia-conformance-checker/pull/520
+<<<<<<< HEAD
 [#522]: https://github.com/spdx/ntia-conformance-checker/pull/522
+=======
+[#524]: https://github.com/spdx/ntia-conformance-checker/pull/524
+>>>>>>> rule-based-checker
 
 ## [6.1.1] - 2026-11-27
 
