@@ -23,12 +23,7 @@ and this project adheres to [Semantic Versioning][semver].
   (`probes.CheckerProtocol`). No check or report changes ([#520])
 - `RuleBasedChecker`, a checker whose requirements and verdict come from a
   declarative spec (`rules/*.yaml` or a `Spec`), evaluated at the baseline
-<<<<<<< HEAD
-  maturity level
-=======
-  maturity level. The command line and `SbomChecker` do not use it yet
-  ([#524])
->>>>>>> rule-based-checker
+  maturity level ([#524])
 
 ### Changed
 
@@ -37,7 +32,7 @@ and this project adheres to [Semantic Versioning][semver].
   Verdicts and reports are unchanged. A wrong compliance id is now reported
   before the file is read. The rules are evaluated once, when the checker is
   created: changing a `components_without_*` list afterwards does not change
-  what `check_compliance()` returns
+  what `check_compliance()` returns ([#525])
 - "Dependency relationships provided?" counts `hasOptionalComponent` (SPDX 2
   `OPTIONAL_COMPONENT_OF`) as a dependency relationship, like `contains`; see
   Q6 in `FAQ.md` ([#505])
@@ -91,11 +86,9 @@ and this project adheres to [Semantic Versioning][semver].
 [#517]: https://github.com/spdx/ntia-conformance-checker/issues/517
 [#519]: https://github.com/spdx/ntia-conformance-checker/pull/519
 [#520]: https://github.com/spdx/ntia-conformance-checker/pull/520
-<<<<<<< HEAD
 [#522]: https://github.com/spdx/ntia-conformance-checker/pull/522
-=======
 [#524]: https://github.com/spdx/ntia-conformance-checker/pull/524
->>>>>>> rule-based-checker
+[#525]: https://github.com/spdx/ntia-conformance-checker/pull/525
 
 ## [6.1.1] - 2026-11-27
 
