@@ -4,10 +4,11 @@ SPDX-FileType: DOCUMENTATION
 SPDX-License-Identifier: Apache-2.0
 ---
 
-# CISA 2026 Minimum Elements test fixtures
+# 2026 Minimum Elements test fixtures
 
-Test inputs for issue #305. They cover four areas that the 2026 edition adds
-or changes: SBOM tool name and version, component producer, component hash,
+Test inputs for 2026 Minimum Elements for a Software Bill of Materials (SBOM).
+It cover four areas that the 2026 edition adds or changes, from NTIA 2021:
+SBOM tool name and version, component producer, component hash,
 and component license. The two baselines are files in this folder.
 `tests/test_cisa2026_fixtures.py` builds every variant from them while the
 tests run. **No variant carries an expected pass/fail verdict for the 2026
@@ -100,3 +101,6 @@ Checked by hand on the same content when it was stored as files:
   reports exactly one element missing (META-007 tool, COMP-001 producer,
   COMP-003/004 hash, COMP-006 license). The SPDX 2 documents are skipped
   there, because those rules are scoped to SPDX 3.
+- See more discussion in
+  https://github.com/spdx/ntia-conformance-checker/issues/305
+
