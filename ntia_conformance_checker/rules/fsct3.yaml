@@ -219,6 +219,9 @@ rules:
     warning: An SBOM component should declare its relationship and completeness.
     status: catalogue-only
 
+  # FSCT 3rd ed. §2.2.2.7 "License" and §2.2.2.8 "Copyright Notice" expect
+  # these for the primary component at the minimum; they are checked here for
+  # every component (stricter, see README).
   - number: 7
     slug: fsct3-concluded-license-missing
     spec_category: component-attributes

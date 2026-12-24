@@ -48,6 +48,9 @@ class RuleBasedChecker(BaseChecker):
     by its probe, when the checker is created. Only rules with the
     ``requirement`` provision affect the verdict; the others are only reported.
     A spec without such a rule accepts every valid, complete document.
+
+    The text and HTML reports are made for the registered standards only;
+    for another spec, use the JSON report or the attributes of the checker.
     """
 
     #: Element ids in the order their rules are reported; rules of other
@@ -88,11 +91,13 @@ class RuleBasedChecker(BaseChecker):
         self._check_rule_ids()
         self._maturity = self._spec.resolve_maturity(maturity)
         # BaseChecker.__init__ reads MIN_ELEMENTS to list the components
-        # that miss information; a subclass may set its own baseline list.
+        # that miss information; a subclass may set its own baseline list,
+        # also an empty one.
+        baseline = self.MIN_ELEMENTS
+        if baseline is BaseChecker.MIN_ELEMENTS:
+            baseline = self._min_elements(0)
         self.MIN_ELEMENTS = list(  # pylint: disable=invalid-name
-            dict.fromkeys(
-                [*(self.MIN_ELEMENTS or self._min_elements(0)), *self._min_elements(1)]
-            )
+            dict.fromkeys([*baseline, *self._min_elements(1)])
         )
 
         super().__init__(
@@ -273,7 +278,7 @@ class RuleBasedChecker(BaseChecker):
         try:
             return list(probe(self, **rule.probe.params))
         except ValueError as err:
-            raise ValueError(f"{where}: {err.args[0]}") from err
+            raise ValueError(f"{where}: {err}") from err
 
     def _passes(self, rule: SpecRule) -> bool:
         """

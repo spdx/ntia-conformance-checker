@@ -37,7 +37,9 @@ and this project adheres to [Semantic Versioning][semver].
 - `NTIAChecker` and `FSCT3Checker` take their requirements from
   `rules/ntia.yaml` and `rules/fsct3.yaml` through `RuleBasedChecker`.
   Verdicts and reports are unchanged. A wrong compliance id is now reported
-  before the file is read
+  before the file is read. The rules are evaluated once, when the checker is
+  created: changing a `components_without_*` list afterwards does not change
+  what `check_compliance()` returns
 - Rule ids of rule files follow the BOM requirements ontology
   (<https://w3id.org/bom>), e.g.
   `BOM-NTIA2021-DF-001` and `BOM-FSCT2024-COMP-001`. A rule file sets the
@@ -64,6 +66,7 @@ and this project adheres to [Semantic Versioning][semver].
 
 - The text and HTML reports list links to missing elements in sorted order;
   the order could differ between runs. The JSON report already sorted them
+  ([#522])
 - `--comply bsi` on SPDX 2 input reports why it fails: BSI TR-03183-2
   v2.1.0 §4 "SBOM formats" requires SPDX 3.0.1 or higher. The format is the
   only requirement listed, and the other checks are skipped ([#502])
@@ -94,6 +97,7 @@ and this project adheres to [Semantic Versioning][semver].
 [#517]: https://github.com/spdx/ntia-conformance-checker/issues/517
 [#519]: https://github.com/spdx/ntia-conformance-checker/pull/519
 [#520]: https://github.com/spdx/ntia-conformance-checker/pull/520
+[#522]: https://github.com/spdx/ntia-conformance-checker/pull/522
 
 ## [6.1.1] - 2026-11-27
 
