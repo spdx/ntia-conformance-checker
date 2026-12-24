@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning][semver].
 - `RuleBasedChecker`, a checker whose requirements and verdict come from a
   declarative spec (`rules/*.yaml` or a `Spec`), evaluated at the baseline
   maturity level. The command line and `SbomChecker` do not use it yet
+  ([#524])
 
 ### Changed
 
@@ -62,6 +63,7 @@ and this project adheres to [Semantic Versioning][semver].
 [#509]: https://github.com/spdx/ntia-conformance-checker/pull/509
 [#517]: https://github.com/spdx/ntia-conformance-checker/issues/517
 [#520]: https://github.com/spdx/ntia-conformance-checker/pull/520
+[#524]: https://github.com/spdx/ntia-conformance-checker/pull/524
 
 ## [6.1.1] - 2026-11-27
 
