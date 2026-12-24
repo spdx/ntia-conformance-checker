@@ -38,6 +38,9 @@ and this project adheres to [Semantic Versioning][semver].
 - `--output-file` is honored with `--output print` (the default): the text
   report is written to the file instead of only printing to the console
   ([#517])
+- Validation message context fields that are unset are `null` in the JSON
+  report instead of the string `"None"`, and `elementType` is the plain
+  enum name in JSON, text and HTML reports ([#523])
 - SPDX 3 SBOM type (FSCT3 "SBOM generation context") is read from the root
   that is an `Sbom`, not only from the first root; a document may have
   several roots ([#507])
@@ -51,6 +54,7 @@ and this project adheres to [Semantic Versioning][semver].
 [#507]: https://github.com/spdx/ntia-conformance-checker/pull/507
 [#509]: https://github.com/spdx/ntia-conformance-checker/pull/509
 [#517]: https://github.com/spdx/ntia-conformance-checker/issues/517
+[#523]: https://github.com/spdx/ntia-conformance-checker/issues/523
 
 ## [6.1.1] - 2026-11-27
 
