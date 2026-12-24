@@ -20,7 +20,7 @@ and this project adheres to [Semantic Versioning][semver].
 - `BaseChecker.components_without(element_id)` and
   `BaseChecker.document_has(element_id)` give a checker's results by the
   element ids that rules use, so every checker can be read by rule probes
-  (`probes.CheckerProtocol`). No check or report changes
+  (`probes.CheckerProtocol`). No check or report changes ([#520])
 
 ### Changed
 
@@ -58,6 +58,7 @@ and this project adheres to [Semantic Versioning][semver].
 [#507]: https://github.com/spdx/ntia-conformance-checker/pull/507
 [#509]: https://github.com/spdx/ntia-conformance-checker/pull/509
 [#517]: https://github.com/spdx/ntia-conformance-checker/issues/517
+[#520]: https://github.com/spdx/ntia-conformance-checker/pull/520
 
 ## [6.1.1] - 2026-11-27
 
