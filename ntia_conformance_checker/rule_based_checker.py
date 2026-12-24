@@ -144,7 +144,8 @@ class RuleBasedChecker(BaseChecker):
         Returns:
             dict[str, list[Finding]]: Rule id to its findings, in spec order;
                 an empty list if the rule passes. Rules that are
-                ``not-applicable`` or ``out-of-scope`` are left out.
+                ``not-applicable``, ``out-of-scope`` or ``not-checked`` are
+                left out.
         """
         return {
             rule_id: list(result.findings)
@@ -340,7 +341,9 @@ class RuleBasedChecker(BaseChecker):
             ValueError: If the checker cannot evaluate the rule.
         """
         rule_id = self._spec.rule_id(rule)
-        if rule not in self._spec.active_rules(self._maturity):
+        if rule.status != "active":
+            return RuleResult(rule_id=rule_id, outcome="not-checked")
+        if rule.maturity > self._maturity:
             return RuleResult(rule_id=rule_id, outcome="out-of-scope")
         covered = self._spec.covers_sbom_spec(self.sbom_spec)
         findings = tuple(self._evaluate(rule)) if covered else ()

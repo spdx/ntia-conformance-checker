@@ -51,15 +51,16 @@ class Finding:
         return self.component_id == "document"
 
 
-Outcome = Literal["present", "missing", "not-applicable", "out-of-scope"]
+Outcome = Literal["present", "missing", "not-applicable", "out-of-scope", "not-checked"]
 """Result of one rule on one SBOM.
 
 * ``present`` / ``missing`` -- the rule was checked and nothing / something is
   missing.
 * ``not-applicable`` -- the standard does not cover the SBOM's specification
   (:attr:`Spec.sbom_specs`).
-* ``out-of-scope`` -- the checker does not check the rule: it is not active, or
-  is above the evaluated maturity level.
+* ``out-of-scope`` -- the rule is above the evaluated maturity level.
+* ``not-checked`` -- the checker has no check for the rule
+  (:attr:`SpecRule.status` is not ``active``), whatever the maturity level.
 """
 
 

@@ -308,6 +308,7 @@ MISSING = "missing"
 PRESENT: tuple[str, list[str]] = ("present", [])
 NOT_APPLICABLE: tuple[str, list[str]] = ("not-applicable", [])
 OUT_OF_SCOPE: tuple[str, list[str]] = ("out-of-scope", [])
+NOT_CHECKED: tuple[str, list[str]] = ("not-checked", [])
 UNPARSED = (MISSING, ["The SBOM could not be parsed."])
 NOT_EVALUATED = (
     MISSING,
@@ -359,9 +360,9 @@ def test_rule_outcomes(  # pylint: disable=too-many-arguments,too-many-positiona
     ] == [
         ("5", *OUT_OF_SCOPE),
         ("4", *supplier),
-        ("3", *OUT_OF_SCOPE),
+        ("3", *NOT_CHECKED),
         ("2", *author),
-        ("1", *OUT_OF_SCOPE),
+        ("1", *NOT_CHECKED),
     ]
     assert checker.compliant is compliant
     uncovered = bool(sbom_specs) and _sbom_spec(path) not in sbom_specs
