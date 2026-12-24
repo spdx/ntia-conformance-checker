@@ -139,6 +139,13 @@ NO_PROBE = SpecRule(number=1, slug="demo-a", spec_category="c")
 UNKNOWN_PROBE = SpecRule(
     number=1, slug="demo-a", spec_category="c", probe=ProbeRef(name="nope")
 )
+BAD_PARAMS = SpecRule(
+    number=1,
+    slug="demo-a",
+    spec_category="c",
+    probe=ProbeRef(name="require_document_attribute", params={"nope": "author"}),
+)
+NO_CATEGORY = SpecRule(number=1, slug="demo-a", spec_category="x")
 
 
 @pytest.mark.parametrize(
@@ -150,6 +157,12 @@ UNKNOWN_PROBE = SpecRule(
         (_spec(_rule("primary_component")), "'demo', rule SBOM-DEMO-C-001: Cannot"),
         (_spec(NO_PROBE), "'demo', rule SBOM-DEMO-C-001: active rule has no probe"),
         (_spec(UNKNOWN_PROBE), "'demo', rule SBOM-DEMO-C-001: Probe 'nope' not"),
+        (_spec(BAD_PARAMS), "'demo', rule SBOM-DEMO-C-001: .*unexpected keyword"),
+        (_spec(NO_CATEGORY), "'demo': Spec 'demo' has no category 'x'"),
+        (
+            _spec(_rule("supplier"), _rule("name")),
+            "'demo': duplicate rule ids: SBOM-DEMO-C-001",
+        ),
     ],
 )
 def test_unusable_spec(compliance: str | Spec, message: str) -> None:
