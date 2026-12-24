@@ -124,8 +124,7 @@ BAD_LEVELS = [
     (
         "bsi",
         "1",
-        "Compliance standard 'bsi' has no maturity levels; "
-        "only level 0 can be checked",
+        "Compliance standard 'bsi' has only maturity level 0",
     ),
 ]
 

@@ -6,7 +6,13 @@
 
 from __future__ import annotations
 
+import inspect
 from typing import TYPE_CHECKING
+
+from spdx_tools.spdx.validation.validation_message import (
+    ValidationContext,
+    ValidationMessage,
+)
 
 from .base_checker import _COMPONENT_ELEMENT_ATTRS, BaseChecker
 from .constants import DEFAULT_SBOM_SPEC
@@ -82,9 +88,12 @@ class RuleBasedChecker(BaseChecker):
         self._check_rule_ids()
         self._maturity = self._spec.resolve_maturity(maturity)
         # BaseChecker.__init__ reads MIN_ELEMENTS to list the components
-        # that miss information; a subclass may set its own.
-        if not self.MIN_ELEMENTS:
-            self.MIN_ELEMENTS = self._min_elements()  # pylint: disable=invalid-name
+        # that miss information; a subclass may set its own baseline list.
+        self.MIN_ELEMENTS = list(  # pylint: disable=invalid-name
+            dict.fromkeys(
+                [*(self.MIN_ELEMENTS or self._min_elements(0)), *self._min_elements(1)]
+            )
+        )
 
         super().__init__(
             file=file, validate=validate, compliance=self._spec.id, sbom_spec=sbom_spec
@@ -95,6 +104,7 @@ class RuleBasedChecker(BaseChecker):
             for rule in self._spec.active_rules(self._maturity)
         }
         self.compliant = bool(self.doc) and self.check_compliance()
+        self._report_empty_maturity_levels()
         self.table_elements = [
             (
                 rule.competency_question or self._spec.rule_id(rule),
@@ -184,9 +194,31 @@ class RuleBasedChecker(BaseChecker):
                 f"Spec {self._spec.id!r}: duplicate rule ids: {', '.join(duplicates)}"
             )
 
-    def _min_elements(self) -> list[str]:
+    def _report_empty_maturity_levels(self) -> None:
+        """
+        Add an advisory message if no rule is checked above the baseline.
+
+        A level above the baseline then gives the result of the baseline.
+        """
+        if not self._maturity or any(
+            rule.maturity for rule in self._spec.active_rules(self._maturity)
+        ):
+            return
+        self._conformance_messages.append(
+            ValidationMessage(
+                f"Advisory: no rule of {self._spec.id!r} is checked above maturity "
+                f"level 0, so the result at level {self._maturity} is that of "
+                "level 0.",
+                ValidationContext(),
+            )
+        )
+
+    def _min_elements(self, lowest: int) -> list[str]:
         """
         Get the ``MIN_ELEMENTS`` names of the evaluated component rules.
+
+        Args:
+            lowest: The lowest maturity level of the rules to include.
 
         Returns:
             list[str]: Keys of ``_COMPONENTS_WITHOUT_INFO``, in spec order.
@@ -197,6 +229,7 @@ class RuleBasedChecker(BaseChecker):
         attrs = (
             _COMPONENT_ELEMENT_ATTRS.get(_element_id(rule), "")
             for rule in self._reported_rules()
+            if rule.maturity >= lowest
         )
         return list(dict.fromkeys(names[attr] for attr in attrs if attr in names))
 
@@ -233,8 +266,13 @@ class RuleBasedChecker(BaseChecker):
         if rule.probe is None:
             raise ValueError(f"{where}: active rule has no probe")
         try:
-            return list(lookup(rule.probe.name)(self, **rule.probe.params))
-        except (KeyError, TypeError, ValueError) as err:
+            probe = lookup(rule.probe.name)
+            inspect.signature(probe).bind(self, **rule.probe.params)
+        except (KeyError, TypeError) as err:  # no such probe, or wrong parameters
+            raise ValueError(f"{where}: {err.args[0]}") from err
+        try:
+            return list(probe(self, **rule.probe.params))
+        except ValueError as err:
             raise ValueError(f"{where}: {err.args[0]}") from err
 
     def _passes(self, rule: SpecRule) -> bool:

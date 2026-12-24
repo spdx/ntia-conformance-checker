@@ -239,7 +239,7 @@ NO_CATEGORY = SpecRule(number=1, slug="demo-a", spec_category="x")
         (_spec(_rule("primary_component")), "'demo', rule SBOM-DEMO-C-001: Cannot"),
         (_spec(NO_PROBE), "'demo', rule SBOM-DEMO-C-001: active rule has no probe"),
         (_spec(UNKNOWN_PROBE), "'demo', rule SBOM-DEMO-C-001: Probe 'nope' not"),
-        (_spec(BAD_PARAMS), "'demo', rule SBOM-DEMO-C-001: .*unexpected keyword"),
+        (_spec(BAD_PARAMS), "'demo', rule SBOM-DEMO-C-001: missing a required keyword"),
         (_spec(NO_CATEGORY), "'demo': Spec 'demo' has no category 'x'"),
         (
             _spec(_rule("supplier"), _rule("name")),
@@ -353,6 +353,8 @@ def test_standard_checkers_report_order(
     assert [label for label, _ in checker.table_elements] == rows
     assert checker.MIN_ELEMENTS == checker_cls.MIN_ELEMENTS == min_elements
     in_spec_order = _check(path, checker.spec.id)
+    # The class list names what the rule file requires of components.
+    assert sorted(in_spec_order.MIN_ELEMENTS) == sorted(min_elements)
     assert sorted(in_spec_order.table_elements) == sorted(checker.table_elements)
     assert in_spec_order.table_elements != checker.table_elements
 
@@ -388,3 +390,39 @@ def test_standard_checkers_reject_other_ids(
     """NTIAChecker and FSCT3Checker are pinned to their own standard."""
     with pytest.raises(ValueError, match=message):
         checker_cls(str(DATA / SPDX3), compliance=compliance, sbom_spec="spdx3")
+
+
+@pytest.mark.parametrize(("maturity", "advised"), [(0, False), (1, False), (2, True)])
+def test_level_without_rules_is_advised(maturity: int, advised: bool) -> None:
+    """A level above the baseline that adds no rule says so in the report."""
+    spec = _spec(_rule("supplier"))
+    if maturity == 1:
+        spec = _spec(_rule("supplier"), replace(_rule("name"), number=2, maturity=1))
+    if maturity == 2:
+        spec = replace(
+            spec,
+            maturity_levels=(*spec.maturity_levels, SpecMaturity(level=2, id="top")),
+        )
+    checker = RuleBasedChecker(
+        str(DATA / SPDX3), compliance=spec, sbom_spec="spdx3", maturity=maturity
+    )
+    messages = [m.validation_message for m in checker.conformance_messages]
+    assert any("no rule of 'demo' is checked above" in m for m in messages) is advised
+
+
+def test_missing_info_covers_rules_above_the_baseline() -> None:
+    """A subclass's own list is its baseline; deeper rules are added to it."""
+
+    class LicenseChecker(NTIAChecker):
+        """Lists components without a concluded license."""
+
+        MIN_ELEMENTS = ["concluded_license"]
+
+    spec = _spec(_rule("supplier"), replace(_rule("name"), number=2, maturity=1))
+    checker = RuleBasedChecker(
+        str(DATA / SPDX3), compliance=spec, sbom_spec="spdx3", maturity=1
+    )
+    assert checker.MIN_ELEMENTS == ["supplier", "name"]
+    assert LicenseChecker(str(DATA / SPDX3), sbom_spec="spdx3").MIN_ELEMENTS == [
+        "concluded_license"
+    ]

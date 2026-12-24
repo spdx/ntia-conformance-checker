@@ -110,8 +110,7 @@ def resolve_maturity(compliance: str, maturity: int | str) -> int:
     if spec is None:
         if str(maturity) != "0":
             raise ValueError(
-                f"Compliance standard {compliance!r} has no maturity levels; "
-                "only level 0 can be checked"
+                f"Compliance standard {compliance!r} has only maturity level 0"
             )
         return 0
     level = spec.resolve_maturity(maturity)
