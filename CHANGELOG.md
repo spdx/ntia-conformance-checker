@@ -35,6 +35,9 @@ and this project adheres to [Semantic Versioning][semver].
   element without `spdxId`, an unknown or abstract type, or a `@graph` that
   is not a list, is reported as a parsing error, not raised as an exception
   ([#507])
+- `--output-file` is honored with `--output print` (the default): the text
+  report is written to the file instead of only printing to the console
+  ([#517])
 - SPDX 3 SBOM type (FSCT3 "SBOM generation context") is read from the root
   that is an `Sbom`, not only from the first root; a document may have
   several roots ([#507])
@@ -43,6 +46,7 @@ and this project adheres to [Semantic Versioning][semver].
 [#505]: https://github.com/spdx/ntia-conformance-checker/pull/505
 [#506]: https://github.com/spdx/ntia-conformance-checker/pull/506
 [#507]: https://github.com/spdx/ntia-conformance-checker/pull/507
+[#517]: https://github.com/spdx/ntia-conformance-checker/issues/517
 
 ## [6.1.1] - 2026-11-27
 
