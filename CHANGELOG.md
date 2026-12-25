@@ -35,10 +35,10 @@ and this project adheres to [Semantic Versioning][semver].
 - `RuleBasedChecker.rule_results()` gives the outcome of every rule of the
   standard (`present`, `missing`, `not-applicable`, `out-of-scope` or
   `not-checked`) with its findings. JSON reports for `ntia` and `fsct3` list
-  them in `ruleResults`
+  them in `ruleResults` ([#535])
 - `sbom_specs` in a rule file limits a standard to some SBOM specifications,
   e.g. `[spdx3]`; on others the rules that it checks are `not-applicable`, the
-  SBOM is not conformant, and the report says why
+  SBOM is not conformant, and the report says why ([#535])
 
 ### Changed
 
@@ -51,21 +51,21 @@ and this project adheres to [Semantic Versioning][semver].
 - Rule ids of rule files follow the BOM vocabulary 0.3.0-dev
   (<https://w3id.org/bom/>), e.g.
   `BOM-NTIA2021-DF-001` and `BOM-FSCT2024-COMP-001`. A rule file sets the
-  prefix with `rule_prefix`; without it the id starts with `SBOM-<ID>`
+  prefix with `rule_prefix`; without it the id starts with `SBOM-<ID>` ([#535])
 - SBOM type is recommended, not required, for `fsct3` (FSCT 3rd ed. §2.2.1.3
   "Type"). This changes verdicts: an SBOM that lacks only its type, such as any
-  SPDX 2 SBOM that meets the other requirements, now conforms
+  SPDX 2 SBOM that meets the other requirements, now conforms ([#535])
 - "Other Unique Identifiers" is recommended, not required, for `ntia` (NTIA 2021
-  IV. Minimum Elements > Data Fields: "should be used if they exist")
+  IV. Minimum Elements > Data Fields: "should be used if they exist") ([#535])
 - For `ntia` and `fsct3`, the text and HTML reports show a failed
   recommendation as `False (recommended, not required)`, and list components that miss
   recommended information under "Missing recommended information in these
   components:". That list is `components_without_advisory_info`;
-  `all_components_without_info` has only required information
+  `all_components_without_info` has only required information ([#535])
 - The FSCT3 dependency relationship check is rule `BOM-FSCT2024-COMP-006` (FSCT
   3rd ed. §2.2.2.6 "Relationship"). `BOM-FSCT2024-META-005` is removed: §2.2.1
   "SBOM Meta-Information" has four attributes. The check, its label and its JSON
-  key are the same
+  key are the same ([#535])
 - "Dependency relationships provided?" counts `hasOptionalComponent` (SPDX 2
   `OPTIONAL_COMPONENT_OF`) as a dependency relationship, like `contains`; see
   Q6 in `FAQ.md` ([#505])
@@ -128,6 +128,7 @@ and this project adheres to [Semantic Versioning][semver].
 [#525]: https://github.com/spdx/ntia-conformance-checker/pull/525
 [#526]: https://github.com/spdx/ntia-conformance-checker/pull/526
 [#532]: https://github.com/spdx/ntia-conformance-checker/pull/532
+[#535]: https://github.com/spdx/ntia-conformance-checker/pull/535
 
 ## [6.1.1] - 2026-11-27
 
