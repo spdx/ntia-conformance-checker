@@ -42,9 +42,9 @@ and this project adheres to [Semantic Versioning][semver].
   is checked on each of them, and "SBOM generation context (SBOM type)
   provided?" is true only when every `Sbom` has a type ([#509])
 - `--comply bsi`: a source code URI must be an external reference of type
-  `sourceArtifact` with a locator, as BSI TR-03183-2 v2.1.0 §8.2 Table 11
-  "Source code URI" maps it; any other external reference no longer counts
-  ([#515])
+  `sourceArtifact` (BSI TR-03183-2 v2.1.0 §8.2 Table 11 "Source code URI") or
+  `vcs` (a repository URL, §5.2.4 Table 5) with a locator; any other external
+  reference no longer counts ([#515])
 - `--output-file` is honored with `--output print` (the default): the text
   report is written to the file instead of only printing to the console
   ([#517])

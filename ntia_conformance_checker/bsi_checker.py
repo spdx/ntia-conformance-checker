@@ -62,29 +62,34 @@ def _ids_with_license_expression(
     }
 
 
-def _has_source_artifact_uri(obj: object) -> bool:
+# External reference types that can hold a source code URI (SPDX 3.0.1
+# Core/Vocabularies/ExternalRefType), lower case. BSI TR-03183-2 v2.1.0 §8.2
+# Table 11 "Source code URI" maps it to ``sourceArtifact``. ``vcs`` counts too,
+# because §5.2.4 Table 5 "Source code URI" describes the URI as the source code
+# version in its repository, or the repository itself.
+_SOURCE_CODE_REF_TYPES = frozenset({"sourceartifact", "vcs"})
+
+
+def _has_source_code_uri(obj: object) -> bool:
     """
     Check whether an element has a source code URI.
 
-    BSI TR-03183-2 v2.1.0 §8.2 Table 11 "Source code URI" maps the URI to an
-    ``externalRef`` with ``externalRefType`` ``SourceArtifact`` (SPDX 3.0.1
-    Core/Vocabularies/ExternalRefType ``sourceArtifact``) and a ``locator``.
+    The URI is a ``locator`` of an ``externalRef`` whose ``externalRefType``
+    is in ``_SOURCE_CODE_REF_TYPES``. ``locator`` is a list, and may be empty
+    (SPDX 3.0.1 Core/Classes/ExternalRef).
 
     Args:
         obj: The source artifact that ``generates`` the component.
 
     Returns:
-        bool: True if ``obj`` has a ``sourceArtifact`` reference with a
-        non-blank locator.
+        bool: True if ``obj`` has a ``sourceArtifact`` or ``vcs`` reference
+        with at least one non-blank locator.
     """
     for ext_ref in getattr(obj, "externalRef", None) or []:
         ref_type = str(getattr(ext_ref, "externalRefType", "") or "")
-        if ref_type.rsplit("/", maxsplit=1)[-1].lower() != "sourceartifact":
+        if ref_type.rsplit("/", maxsplit=1)[-1].lower() not in _SOURCE_CODE_REF_TYPES:
             continue
-        locators = getattr(ext_ref, "locator", None) or []
-        if isinstance(locators, str):
-            locators = [locators]
-        if any(isinstance(loc, str) and loc.strip() for loc in locators):
+        if any(str(loc).strip() for loc in getattr(ext_ref, "locator", None) or []):
             return True
     return False
 
@@ -674,7 +679,8 @@ class BSIChecker(BaseChecker):
 
         BSI TR-03183-2 v2.1.0 §8.2 Table 11 "Source code URI": a source
         artifact (``software_primaryPurpose`` ``source``) that ``generates``
-        the component, with a ``sourceArtifact`` external reference. Other
+        the component, with a ``sourceArtifact`` external reference. A ``vcs``
+        reference counts too (§5.2.4 Table 5 "Source code URI"). Other
         external reference types, or one without a locator, do not count.
         """
         missing: list[tuple[str, str]] = []
@@ -707,7 +713,7 @@ class BSIChecker(BaseChecker):
                 purposes_str = [str(p).lower() for p in purposes]
 
                 if any("source" in p for p in purposes_str):
-                    if _has_source_artifact_uri(obj):
+                    if _has_source_code_uri(obj):
                         is_valid_source = True
 
             if is_valid_source:

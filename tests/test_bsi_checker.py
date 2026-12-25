@@ -318,45 +318,80 @@ def test_bsichecker_spdx3_spec_version(
 @pytest.mark.parametrize(
     ("external_refs", "missing"),
     [
-        (
+        pytest.param(
+            [("sourceArtifact", ["https://example.com/src.tar.gz"])],
+            False,
+            id="sourceArtifact",
+        ),
+        pytest.param(
+            [("vcs", ["https://example.com/repo.git"])],
+            False,
+            id="vcs",
+        ),
+        pytest.param(
+            [("sourceArtifact", ["https://example.com/a", "https://example.com/b"])],
+            False,
+            id="several-locators",
+        ),
+        pytest.param(
+            [("sourceArtifact", [" ", "https://example.com/src.tar.gz"])],
+            False,
+            id="blank-and-valid-locator",
+        ),
+        pytest.param(
             [
-                {
-                    "externalRefType": "sourceArtifact",
-                    "locator": "https://example.com/src",
-                }
+                ("documentation", ["https://example.com/docs"]),
+                ("sourceArtifact", ["https://example.com/src.tar.gz"]),
             ],
             False,
+            id="valid-ref-after-other-type",
         ),
-        (
+        pytest.param(
             [
-                {"externalRefType": "documentation", "locator": "https://example.com"},
-                {"externalRefType": "sourceArtifact", "locator": "https://example.com"},
+                ("sourceArtifact", []),
+                ("vcs", ["https://example.com/repo.git"]),
             ],
             False,
+            id="valid-ref-after-ref-without-locator",
         ),
-        (
-            [{"externalRefType": "documentation", "locator": "https://example.com"}],
+        pytest.param(
+            [("documentation", ["https://example.com/docs"])],
             True,
+            id="other-type",
         ),
-        ([{"externalRefType": "sourceArtifact"}], True),
-        ([{"externalRefType": "sourceArtifact", "locator": " "}], True),
-        ([], True),
+        pytest.param([("sourceArtifact", None)], True, id="no-locator"),
+        pytest.param([("sourceArtifact", [])], True, id="empty-locator-list"),
+        pytest.param([("sourceArtifact", ["", " "])], True, id="blank-locators"),
+        pytest.param([("vcs", [" "])], True, id="vcs-blank-locator"),
+        pytest.param([], True, id="no-refs"),
     ],
 )
 def test_bsichecker_source_code_uri_ref_type(
-    tmp_path: Path, external_refs: list[dict[str, str]], missing: bool
+    tmp_path: Path,
+    external_refs: list[tuple[str, list[str] | None]],
+    missing: bool,
 ) -> None:
     """
-    Only a sourceArtifact reference with a locator is a source code URI.
+    Only a sourceArtifact or vcs reference with a locator is a source code URI.
 
-    BSI TR-03183-2 v2.1.0 §8.2 Table 11 "Source code URI".
+    BSI TR-03183-2 v2.1.0 §5.2.4 Table 5 and §8.2 Table 11 "Source code URI".
     """
+    refs: list[dict[str, str | list[str]]] = []
+    for ref_type, locators in external_refs:
+        ref: dict[str, str | list[str]] = {
+            "type": "ExternalRef",
+            "externalRefType": ref_type,
+        }
+        if locators is not None:
+            ref["locator"] = locators
+        refs.append(ref)
+
     sbom_json = json.loads(
         Path(BSI_DATA_DIR, "compliant_bsi_spdx3.json").read_text(encoding="utf-8")
     )
     for obj in sbom_json["@graph"]:
         if obj.get("spdxId") == "https://example.com/spdx/source-01":
-            obj["externalRef"] = [{"type": "ExternalRef", **r} for r in external_refs]
+            obj["externalRef"] = refs
     test_file = tmp_path / "sbom.json"
     test_file.write_text(json.dumps(sbom_json), encoding="utf-8")
 
