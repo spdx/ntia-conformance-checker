@@ -26,6 +26,33 @@ authors:
     family-names: Gunasena
     affiliation: 'University of Moratuwa'
 doi: 10.5281/zenodo.17068669
+references:
+  - type: government-document
+    title: The Minimum Elements For a Software Bill of Materials (SBOM)
+    authors:
+      - name: United States Department of Commerce
+      - name: National Telecommunications and Information Administration
+    date-released: '2021-07-12'
+    url: 'https://www.ntia.gov/report/2021/minimum-elements-software-bill-materials-sbom'
+  - type: government-document
+    title: >-
+      Framing Software Component Transparency: Establishing a
+      Common Software Bill of Materials (SBOM)
+    edition: Third Edition
+    authors:
+      - name: Cybersecurity and Infrastructure Security Agency
+    date-released: '2024-09-03'
+    url: 'https://www.cisa.gov/resources-tools/resources/framing-software-component-transparency-2024'
+  - type: government-document
+    title: >-
+      Technical Guideline BSI TR-03183: Cyber Resilience
+      Requirements for Manufacturers and Products - Part 2:
+      Software Bill of Materials (SBOM)
+    version: 2.1.0
+    authors:
+      - name: Federal Office for Information Security (BSI)
+    date-released: '2025-08-20'
+    url: 'https://www.bsi.bund.de/SharedDocs/Downloads/EN/BSI/Publications/TechGuidelines/TR03183/BSI-TR-03183-2_v2_1_0.html'
 repository-code: 'https://github.com/spdx/ntia-conformance-checker'
 url: 'https://pypi.org/project/ntia-conformance-checker/'
 abstract: >-
