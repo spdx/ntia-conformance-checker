@@ -200,10 +200,10 @@ def _iter_missing_links(rc: ReportContext) -> Iterator[tuple[str, str, str, str]
 
     Yields:
         tuple: (source label, source ID, target label, target ID), with the
-            source label capitalized.
+            source label capitalized; sorted by source ID, then target ID.
     """
     missing_ids = rc.missing_element_ids or set()
-    for source, targets in (rc.unknown_pointer_edges or {}).items():
+    for source, targets in _sorted_edges(rc.unknown_pointer_edges or {}).items():
         source_label = "Missing element" if source in missing_ids else "Element"
         for target in targets:
             target_label = "missing element" if target in missing_ids else "element"
@@ -514,7 +514,7 @@ def _sorted_edges(edges: dict[str, list[str]]) -> dict[str, list[str]]:
     Return edges with sources and their targets sorted.
 
     Relationships may be collected from an unordered set of SPDX 3 objects,
-    so sorting keeps the JSON output the same across runs.
+    so sorting keeps the reports the same across runs.
 
     Args:
         edges: Source ID to target IDs.

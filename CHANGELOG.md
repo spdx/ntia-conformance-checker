@@ -23,6 +23,9 @@ and this project adheres to [Semantic Versioning][semver].
 
 ### Fixed
 
+- The text and HTML reports list links to missing elements in sorted order;
+  the order could differ between runs. The JSON report already sorted them
+  ([#522])
 - `--comply bsi` on SPDX 2 input reports why it fails: BSI TR-03183-2
   v2.1.0 §4 "SBOM formats" requires SPDX 3.0.1 or higher. The format is the
   only requirement listed, and the other checks are skipped ([#502])
@@ -59,6 +62,7 @@ and this project adheres to [Semantic Versioning][semver].
 [#509]: https://github.com/spdx/ntia-conformance-checker/pull/509
 [#515]: https://github.com/spdx/ntia-conformance-checker/pull/515
 [#517]: https://github.com/spdx/ntia-conformance-checker/issues/517
+[#522]: https://github.com/spdx/ntia-conformance-checker/pull/522
 [#523]: https://github.com/spdx/ntia-conformance-checker/issues/523
 
 ## [6.1.1] - 2026-11-27
