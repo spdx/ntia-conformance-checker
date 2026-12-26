@@ -127,7 +127,7 @@ options:
   -h, --help            show this help message and exit
   -s, --sbom-spec {spdx2,spdx3}
                         SBOM specification of the input file; see below for details [default: spdx2]
-  -c, --comply {bsi,fsct3-min,ntia}
+  -c, --comply {bsi,fsct3,fsct3-min,ntia}
                         Compliance standards to check against; see below for details [default: ntia]
   -k, --skip-validation
                         Skip validation
@@ -146,8 +146,9 @@ choices:
 
   Compliance standards (for --comply):
     bsi         BSI TR-03183-2 v2.1.0 content requirements
-    fsct3-min   2024 CISA Framing Software Component Transparency (minimum expected)
+    fsct3       2024 CISA Framing Software Component Transparency (minimum expected)
     ntia        2021 NTIA SBOM Minimum Elements
+    fsct3-min   Deprecated; use fsct3
 
   Report output types (for --output):
     html        Report in HTML format
@@ -157,7 +158,7 @@ choices:
 
 Examples:
   sbomcheck sbom.spdx
-  sbomcheck -s spdx3 -c fsct3-min -v sbom.json
+  sbomcheck -s spdx3 -c fsct3 -v sbom.json
   sbomcheck sbom.yaml --output json --output-file report.json
 ```
 

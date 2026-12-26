@@ -15,10 +15,7 @@ from enum import Enum
 from html import escape
 from typing import TYPE_CHECKING, Any
 
-from .constants import (
-    SUPPORTED_COMPLIANCE_STANDARDS,
-    SUPPORTED_COMPLIANCE_STANDARDS_DESC,
-)
+from .constants import SUPPORTED_COMPLIANCE_STANDARDS_DESC
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -320,7 +317,7 @@ def report_text(
         return "\n".join(report)
 
     # Unsupported compliance standard
-    if rc.compliance_standard not in SUPPORTED_COMPLIANCE_STANDARDS:
+    if rc.compliance_standard not in SUPPORTED_COMPLIANCE_STANDARDS_DESC:
         report.append(f"Unsupported compliance standard {rc.compliance_standard!r}")
         return "\n".join(report)
 
@@ -430,7 +427,7 @@ def report_html(
         return "\n".join(report)
 
     # Unsupported compliance standard
-    if rc.compliance_standard not in SUPPORTED_COMPLIANCE_STANDARDS:
+    if rc.compliance_standard not in SUPPORTED_COMPLIANCE_STANDARDS_DESC:
         report.append(
             "<div class='conformance-err'>"
             "<p class='conformance-err-label'>"
