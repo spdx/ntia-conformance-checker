@@ -337,6 +337,59 @@ def get_distribution_artifacts_map(
     return artifact_map
 
 
+def get_distribution_artifact_ids(
+    object_set: spdx3.SHACLObjectSet,
+) -> dict[str, list[str]]:
+    """
+    Map each element to the IDs its ``hasDistributionArtifact`` links point to.
+
+    Every target counts, whether or not it is a ``software_File`` defined in
+    the document, except ``NoneElement``, which states that there is none.
+
+    Args:
+        object_set: The SPDX 3 objects.
+
+    Returns:
+        dict[str, list[str]]: Element SPDX ID to its distribution artifact IDs;
+            an element with no such link, or only a link to ``NoneElement``,
+            is not included.
+    """
+    none_iri = spdx3.IndividualElement.NAMED_INDIVIDUALS["NoneElement"]
+    target_map: dict[str, list[str]] = {}
+    for from_id, to_ids in iter_relationships_by_type(
+        object_set, "hasDistributionArtifact"
+    ):
+        targets = [to_id for to_id in to_ids if to_id != none_iri]
+        if targets:
+            target_map.setdefault(from_id, []).extend(targets)
+    return target_map
+
+
+def get_package_ids_with_purpose(
+    object_set: spdx3.SHACLObjectSet, purposes: set[str]
+) -> set[str]:
+    """
+    Get the packages that state one of the given software purposes.
+
+    Args:
+        object_set: The SPDX 3 objects.
+        purposes: Purpose names, such as ``executable`` or ``archive``.
+
+    Returns:
+        set[str]: SPDX IDs of the packages with one of ``purposes`` as their
+            primary or an additional purpose.
+    """
+    ids: set[str] = set()
+    for pkg in object_set.foreach_type(spdx3.software_Package):
+        stated: list[str] = [
+            getattr(pkg, "software_primaryPurpose", None) or "",
+            *(getattr(pkg, "software_additionalPurpose", None) or []),
+        ]
+        if {purpose.rsplit("/", 1)[-1] for purpose in stated} & purposes:
+            ids.add(get_spdx3_element_id(pkg))
+    return ids
+
+
 def has_sha512_hash(file_obj: spdx3.SHACLObject) -> bool:
     """
     Check if a software_File has a SHA-512 hash declared in its verifiedUsing property.

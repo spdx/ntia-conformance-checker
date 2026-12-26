@@ -113,18 +113,68 @@ def test_bsichecker_missing_structured_property() -> None:
     )
 
 
-def test_bsichecker_missing_distribution_filename() -> None:
-    """Test that a component missing a distribution filename fails compliance."""
-    test_file = os.path.join(BSI_DATA_DIR, "missing_distribution_filename.json")
-    if not os.path.exists(test_file):
-        pytest.skip(f"Test file {test_file} not found.")
-
-    sbom = BSIChecker(test_file, compliance="bsi", sbom_spec="spdx3")
-
-    assert not sbom.compliant
-    TestCase().assertCountEqual(
-        _component_names(sbom.components_without_filenames), ["example-component"]
+@pytest.mark.parametrize(
+    ("distribution_file", "missing"),
+    [
+        ("named", False),
+        ("unnamed", True),
+        ("absent", False),  # logical component, §3.2.2
+        ("none", False),  # NoneElement: stated to have no file
+        ("undefined", True),  # linked, but the file is not in the SBOM
+        ("not a file", True),  # linked to the package itself
+        ("no assertion", True),
+        ("absent, archive package", True),  # states it is a file, §3.2.1
+        ("absent, also an executable", True),
+    ],
+)
+def test_bsichecker_distribution_filename(
+    tmp_path: Path, distribution_file: str, missing: bool
+) -> None:
+    """A linked distribution file needs a name; no link at all is skipped."""
+    file_id = "https://example.com/spdx/file-01"
+    sbom_json = json.loads(
+        Path(BSI_DATA_DIR, "compliant_bsi_spdx3.json").read_text(encoding="utf-8")
     )
+    graph = sbom_json["@graph"]
+    link = next(o for o in graph if file_id in o.get("to", []))
+    if distribution_file == "unnamed":
+        next(o for o in graph if o.get("spdxId") == file_id).pop("name")
+    if distribution_file.startswith("absent"):
+        graph[:] = [
+            o
+            for o in graph
+            if o.get("spdxId") != file_id and file_id not in o.get("to", [])
+        ]
+    if distribution_file == "undefined":
+        graph.remove(next(o for o in graph if o.get("spdxId") == file_id))
+    retarget = {
+        "none": "https://spdx.org/rdf/3.0.1/terms/Core/NoneElement",
+        "no assertion": "https://spdx.org/rdf/3.0.1/terms/Core/NoAssertionElement",
+        "not a file": link["from"],
+    }
+    if distribution_file in retarget:
+        link["to"] = [retarget[distribution_file]]
+    if distribution_file == "absent, archive package":
+        package = next(o for o in graph if o.get("spdxId") == link["from"])
+        package["software_primaryPurpose"] = "archive"
+    if distribution_file == "absent, also an executable":
+        package = next(o for o in graph if o.get("spdxId") == link["from"])
+        package["software_additionalPurpose"] = ["executable"]
+    test_file = tmp_path / "sbom.json"
+    test_file.write_text(json.dumps(sbom_json), encoding="utf-8")
+
+    sbom = BSIChecker(str(test_file), compliance="bsi", sbom_spec="spdx3")
+
+    assert _component_names(sbom.components_without_filenames) == (
+        ["example-component"] if missing else []
+    )
+    assert sbom.compliant is not missing
+    logical = distribution_file in ("absent", "none")
+    assert _component_names(sbom.components_without_distribution_files) == (
+        ["example-component"] if logical else []
+    )
+    messages = [m.validation_message for m in sbom.conformance_messages]
+    assert any("treated as logical components" in m for m in messages) is logical
 
 
 def test_bsichecker_missing_concluded_license() -> None:

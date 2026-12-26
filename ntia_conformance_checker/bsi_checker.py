@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 SPDX contributors
 # SPDX-FileType: SOURCE
 # SPDX-License-Identifier: Apache-2.0
+# pylint: disable=too-many-lines
 
 """BSI Minimum Elements checking functionality."""
 
@@ -19,7 +20,9 @@ from .adapters.spdx3_adapter import is_blank_license_expression
 from .base_checker import BaseChecker
 from .spdx3_utils import (
     get_dependency_relationships_stated_completeness,
+    get_distribution_artifact_ids,
     get_distribution_artifacts_map,
+    get_package_ids_with_purpose,
     has_sha512_hash,
     iter_objects_with_property,
     iter_relationships_by_type,
@@ -113,7 +116,7 @@ def _is_accepted_spdx_version(spec_version: str | None) -> bool:
     return tuple(int(part) for part in match.groups()) >= _MIN_SPDX_VERSION
 
 
-# pylint: disable=too-many-instance-attributes
+# pylint: disable=too-many-instance-attributes,too-many-public-methods
 class BSIChecker(BaseChecker):
     """
     BSI Minimum Elements check according to BSI TR-03183-2 v2.1.0.
@@ -198,6 +201,8 @@ class BSIChecker(BaseChecker):
         self.components_without_archive_prop: list[tuple[str, str]] = []
         self.components_without_structured_prop: list[tuple[str, str]] = []
         self.components_without_dependency_completeness: list[tuple[str, str]] = []
+        # Advisory: treated as logical components (no distribution file).
+        self.components_without_distribution_files: list[tuple[str, str]] = []
 
         # Initialize Additional/Optional lists (Warnings)
         self.components_without_source_code_uris: list[tuple[str, str]] = []
@@ -331,6 +336,10 @@ class BSIChecker(BaseChecker):
         )
         self.components_without_creators = self.get_components_without_creators()
         self.components_without_filenames = self.get_components_without_filenames()
+        self.components_without_distribution_files = (
+            self.get_components_without_distribution_files()
+        )
+        self._report_logical_components()
         self.components_without_executable_prop = (
             self.get_components_without_executable_prop()
         )
@@ -507,14 +516,24 @@ class BSIChecker(BaseChecker):
             return missing
 
         artifacts_map = get_distribution_artifacts_map(self.doc)
+        logical_ids = {
+            spdx_id for _, spdx_id in self.get_components_without_distribution_files()
+        }
 
         for name, spdx_id, _ in iter_objects_with_property(
             self.doc, spdx3.software_Package, "spdxId", self.reachable_component_ids
         ):
-            has_filename = False
-            linked_files = artifacts_map.get(spdx_id, [])
+            # A logical component needs no filename (BSI TR-03183-2 v2.1.0
+            # §3.2.2 "Logical component").
+            if spdx_id in logical_ids:
+                continue
 
-            for file_obj in linked_files:
+            # A link to anything but a file defined in the SBOM (a missing or
+            # external element, another type, NoAssertionElement) gives no
+            # filename (§5.2.2 "Filename of the component"; §8.2 maps it to a
+            # File's name).
+            has_filename = False
+            for file_obj in artifacts_map.get(spdx_id, []):
                 file_name = getattr(file_obj, "name", "")
                 if file_name and isinstance(file_name, str) and file_name.strip():
                     has_filename = True
@@ -524,6 +543,60 @@ class BSIChecker(BaseChecker):
                 missing.append((name, spdx_id))
 
         return missing
+
+    def get_components_without_distribution_files(self) -> list[tuple[str, str]]:
+        """
+        Reachable packages with no distribution artifact link.
+
+        They are treated as logical components (BSI TR-03183-2 v2.1.0 §3.2.2),
+        so the file-level fields (filename, hash, file properties) are not
+        checked for them. A link to ``NoneElement`` counts as no link. A
+        package whose own purpose is ``executable`` or ``archive`` is not
+        logical: §3.2.1 "Component" lists "a single executable file or an
+        archive file" apart from a logical component.
+        """
+        if not isinstance(self.doc, spdx3.SHACLObjectSet):
+            return []
+        linked_ids = get_distribution_artifact_ids(self.doc)
+        file_like_ids = get_package_ids_with_purpose(
+            self.doc, {"executable", "archive"}
+        )
+        return [
+            (name, spdx_id)
+            for name, spdx_id, _ in iter_objects_with_property(
+                self.doc,
+                spdx3.software_Package,
+                "spdxId",
+                self.reachable_component_ids,
+            )
+            if spdx_id not in linked_ids and spdx_id not in file_like_ids
+        ]
+
+    def _report_logical_components(self) -> None:
+        """
+        Add an advisory message for components treated as logical ones.
+
+        Not a failure: §3.2.2 asks no filename of a logical component. But a
+        component that is an executable or archive file needs its filename
+        (§5.2.2 "Filename of the component"), so a missing distribution file may
+        be an omission.
+        """
+        if not self.components_without_distribution_files:
+            return
+        names = ", ".join(
+            name or spdx_id
+            for name, spdx_id in self.components_without_distribution_files
+        )
+        self._conformance_messages.append(
+            ValidationMessage(
+                "Advisory: no distribution file is linked, so these components "
+                "are treated as logical components and their filename, hash and "
+                "file properties are not checked (BSI TR-03183-2 v2.1.0 §3.2.2); "
+                "link the file if one is an executable or archive file "
+                f"(§5.2.2): {names}",
+                ValidationContext(),
+            )
+        )
 
     def check_dependency_completeness(self) -> bool:
         """
