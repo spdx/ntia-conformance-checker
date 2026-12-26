@@ -15,6 +15,13 @@ and this project adheres to [Semantic Versioning][semver].
 
 ## [Unreleased]
 
+### Added
+
+- SARIF 2.1.0 output: `--output sarif` (and `output_sarif()` in the
+  library) emits a SARIF log with the rule catalogue, category/clause
+  taxonomies and one result per finding, for code-scanning integration
+  ([#389])
+
 ### Changed
 
 - "Dependency relationships provided?" counts `hasOptionalComponent` (SPDX 2
@@ -53,6 +60,7 @@ and this project adheres to [Semantic Versioning][semver].
   enum name in JSON, text and HTML reports ([#523])
 
 [#502]: https://github.com/spdx/ntia-conformance-checker/pull/502
+[#389]: https://github.com/spdx/ntia-conformance-checker/issues/389
 [#505]: https://github.com/spdx/ntia-conformance-checker/pull/505
 [#506]: https://github.com/spdx/ntia-conformance-checker/pull/506
 [#507]: https://github.com/spdx/ntia-conformance-checker/pull/507

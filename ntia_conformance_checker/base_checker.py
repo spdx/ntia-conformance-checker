@@ -25,6 +25,7 @@ from .report import (
     report_json,
     report_text,
 )
+from .sarif import report_sarif
 from .spdx3_utils import (
     parse_spdx3_file,
     validate_spdx3_data,
@@ -564,6 +565,65 @@ class BaseChecker(ABC):
         Subclasses may override to provide custom fields.
         """
         return report_json(self)
+
+    # Element ids (see model.ELEMENT_IDS) mapped to the result lists /
+    # flags the checker already computes, for the declarative probes.
+    _COMPONENT_ELEMENT_LISTS = {
+        "name": "components_without_names",
+        "version": "components_without_versions",
+        "unique_identifier": "components_without_identifiers",
+        "supplier": "components_without_suppliers",
+        "concluded_license": "components_without_concluded_licenses",
+        "copyright_notice": "components_without_copyright_texts",
+    }
+
+    def components_without(self, element_id: str) -> list[tuple[str, str]]:
+        """Components missing ``element_id``, as ``(name, spdx_id)`` pairs.
+
+        Probe-facing accessor (see ``probes.CheckerProtocol``).
+
+        Raises:
+            ValueError: ``element_id`` is not a component element this
+                checker evaluates.
+        """
+        attr = self._COMPONENT_ELEMENT_LISTS.get(element_id)
+        if attr is None:
+            raise ValueError(f"Unsupported component element id: {element_id!r}")
+        result: list[tuple[str, str]] = getattr(self, attr, [])
+        return result
+
+    def document_has(self, element_id: str) -> bool:
+        """True iff the SBOM document declares ``element_id``.
+
+        Probe-facing accessor (see ``probes.CheckerProtocol``).
+
+        Raises:
+            ValueError: ``element_id`` is not a document element this
+                checker evaluates.
+        """
+        match element_id:
+            case "author":
+                return self.doc_author
+            case "timestamp":
+                return self.doc_timestamp
+            case "dependency_relationship":
+                return self.dependency_relationships
+            case "sbom_type":
+                return bool(getattr(self, "sbom_gen_context", []))
+            case "spec_version":
+                return self.doc_version
+            case "primary_component":
+                return self.components_evaluated
+            case _:
+                raise ValueError(f"Unsupported document element id: {element_id!r}")
+
+    def output_sarif(self) -> dict[str, Any]:
+        """
+        Create a SARIF 2.1.0 log dict for the results.
+
+        See :mod:`ntia_conformance_checker.sarif`.
+        """
+        return report_sarif(self)
 
     def _evaluate_graph_connectivity(self) -> None:
         """

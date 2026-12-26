@@ -16,7 +16,7 @@ import re
 import sys
 from html import escape
 from importlib.metadata import version
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 import rfc8785
 from spdx_tools.spdx.parser.error import SPDXParsingError
@@ -39,6 +39,7 @@ if TYPE_CHECKING:
 _OUTPUT_CHOICES = {
     "print": "Report in regular text format",
     "json": "Report in JSON format",
+    "sarif": "Report in SARIF 2.1.0 format",
     "html": "Report in HTML format",
     "none": "No report",
 }
@@ -352,15 +353,21 @@ def print_output(
         case "print":
             return _print_text_output(sbom, output_file=output_file, verbose=verbose)
 
-        case "json":
-            result_dict: dict[str, Any] = sbom.output_json()
+        case "json" | "sarif":
+            result_dict = (
+                sbom.output_json() if output_type == "json" else sbom.output_sarif()
+            )
             if output_file:
                 try:
                     canonical = rfc8785.dumps(result_dict)
                     with open(output_file, "wb") as outfile:
                         outfile.write(canonical)
                 except (OSError, rfc8785.CanonicalizationError) as exc:
-                    logging.error("Could not write JSON output file: %s", exc)
+                    logging.error(
+                        "Could not write %s output file: %s",
+                        output_type.upper(),
+                        exc,
+                    )
                     return False
             else:
                 print(json.dumps(result_dict, indent=2, sort_keys=True))
