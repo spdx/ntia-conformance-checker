@@ -32,6 +32,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from .constants import DEPRECATED_COMPLIANCE_STANDARDS
 from .spec_loader import load_spec
 
 if TYPE_CHECKING:
@@ -86,6 +87,39 @@ def get_spec(spec_id: str) -> Spec:
         raise ValueError(
             f"Unknown compliance standard: {spec_id!r}.  Known: {known}"
         ) from exc
+
+
+def resolve_maturity(compliance: str, maturity: int | str) -> int:
+    """
+    Get the ordinal of a maturity level of a compliance standard.
+
+    Args:
+        compliance: The compliance standard id, which may be deprecated.
+        maturity: The ordinal or the id of the level.
+
+    Returns:
+        int: The ordinal of the level.
+
+    Raises:
+        ValueError: If the standard does not have the level, or if
+            ``compliance`` is a deprecated id, which only stands for the
+            baseline (level 0), and the level is a higher one.
+    """
+    replacement = DEPRECATED_COMPLIANCE_STANDARDS.get(compliance)
+    spec = _REGISTRY.get(replacement or compliance)
+    if spec is None:
+        if str(maturity) != "0":
+            raise ValueError(
+                f"Compliance standard {compliance!r} has only maturity level 0"
+            )
+        return 0
+    level = spec.resolve_maturity(maturity)
+    if replacement and level:
+        raise ValueError(
+            f"Compliance standard {compliance!r} is {replacement!r} at maturity "
+            f"level 0; use {replacement!r} to check level {level}"
+        )
+    return level
 
 
 def spec_ids() -> tuple[str, ...]:

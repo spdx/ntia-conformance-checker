@@ -15,10 +15,7 @@ from enum import Enum
 from html import escape
 from typing import TYPE_CHECKING, Any
 
-from .constants import (
-    SUPPORTED_COMPLIANCE_STANDARDS,
-    SUPPORTED_COMPLIANCE_STANDARDS_DESC,
-)
+from .constants import SUPPORTED_COMPLIANCE_STANDARDS_DESC
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -37,7 +34,11 @@ class ReportContext:
     compliance_standard: str = ""
     compliant: bool = False
     requirement_results: list[tuple[str, bool]] | None = None
+    advisory_rows: frozenset[int] = frozenset()  # Recommendations, by index
     components_without_info: list[tuple[str, list[tuple[str, str]]]] | None = None
+    components_without_advisory_info: list[tuple[str, list[tuple[str, str]]]] | None = (
+        None
+    )
     validation_messages: list[ValidationMessage] | None = None
     conformance_messages: list[ValidationMessage] | None = None
     parsing_errors: list[str] | None = None
@@ -45,7 +46,12 @@ class ReportContext:
     missing_element_ids: set[str] | None = None
     floating_component_ids: set[str] | None = None
     components_evaluated: bool = True
+    maturity: str = ""  # Maturity level to state; empty to state none
 
+
+# Labels of the lists of components without some information
+MISSING_REQUIRED = "Missing required information in these components:"
+MISSING_ADVISORY = "Missing recommended information in these components:"
 
 _NOT_EVALUATED = (
     "No components are reachable from the SBOM root element; "
@@ -200,10 +206,10 @@ def _iter_missing_links(rc: ReportContext) -> Iterator[tuple[str, str, str, str]
 
     Yields:
         tuple: (source label, source ID, target label, target ID), with the
-            source label capitalized.
+            source label capitalized; sorted by source ID, then target ID.
     """
     missing_ids = rc.missing_element_ids or set()
-    for source, targets in (rc.unknown_pointer_edges or {}).items():
+    for source, targets in _sorted_edges(rc.unknown_pointer_edges or {}).items():
         source_label = "Missing element" if source in missing_ids else "Element"
         for target in targets:
             target_label = "missing element" if target in missing_ids else "element"
@@ -257,13 +263,27 @@ def _generate_graph_text_report(rc: ReportContext) -> list[str]:
     return graph_issues_report
 
 
+def _iter_requirements(rc: ReportContext) -> Iterator[tuple[str, str]]:
+    """
+    Yield the label and the status of each row of the requirement table.
+
+    The status of a failed recommendation says that it is not required, so that
+    it does not read as a reason for non-conformance.
+    """
+    for row, (label, passes) in enumerate(rc.requirement_results or []):
+        status = str(passes)
+        if not passes and row in rc.advisory_rows:
+            status += " (recommended, not required)"
+        yield label, status
+
+
 def _requirements_text(rc: ReportContext) -> list[str]:
     """Requirement table and not-evaluated note, in plain text."""
     lines: list[str] = []
     if rc.requirement_results:
         lines.append("Requirement                                    | Status")
         lines.append("-------------------------------------------------------")
-        for label, value in rc.requirement_results:
+        for label, value in _iter_requirements(rc):
             lines.append(f"{label:<46} | {value}")
         lines.append("")
     if not rc.components_evaluated:
@@ -278,7 +298,7 @@ def _requirements_html(rc: ReportContext) -> list[str]:
         lines.append("<table class='conformance-res-tab'>")
         lines.append("<thead><tr><th>Requirement</th><th>Conformant</th></tr></thead>")
         lines.append("<tbody>")
-        for info_name, val in rc.requirement_results:
+        for info_name, val in _iter_requirements(rc):
             lines.append(
                 "<tr>"
                 "<td class='conformance-res-tab-r'>"
@@ -293,6 +313,37 @@ def _requirements_html(rc: ReportContext) -> list[str]:
     if not rc.components_evaluated:
         lines.append(f"<p class='conformance-res-note'>{_NOT_EVALUATED}</p>")
     return lines
+
+
+def _components_html(
+    label: str, components_without_info: list[tuple[str, list[tuple[str, str]]]] | None
+) -> list[str]:
+    """
+    List components without some information, in HTML.
+
+    Args:
+        label: The label of the list.
+        components_without_info: (info name, components) pairs, where each
+            component is a (name, SPDX ID) pair.
+
+    Returns:
+        list[str]: The lines; empty if there is no component to list.
+    """
+    if not components_without_info:
+        return []
+    lines = [
+        "<div class='conformance-mis'>",
+        f"<p class='conformance-mis-label'>{label}</p>",
+        "<ul class='conformance-mis-list'>",
+    ]
+    for info_name, components in components_without_info:
+        component_names = [
+            _esc(name if name not in (None, "") else id) for name, id in components
+        ]
+        lines.append(
+            f"<li>{info_name} ({len(components)}): {', '.join(component_names)}</li>"
+        )
+    return [*lines, "</ul>", "</div>"]
 
 
 def report_text(
@@ -320,7 +371,7 @@ def report_text(
         return "\n".join(report)
 
     # Unsupported compliance standard
-    if rc.compliance_standard not in SUPPORTED_COMPLIANCE_STANDARDS:
+    if rc.compliance_standard not in SUPPORTED_COMPLIANCE_STANDARDS_DESC:
         report.append(f"Unsupported compliance standard {rc.compliance_standard!r}")
         return "\n".join(report)
 
@@ -329,6 +380,8 @@ def report_text(
         f"{SUPPORTED_COMPLIANCE_STANDARDS_DESC[rc.compliance_standard]}"
         " Conformance Results\n"
     )
+    if rc.maturity:
+        report.append(f"Maturity level: {rc.maturity}\n")
     report.append(f"Conformant: {rc.compliant}\n")
     report.extend(_requirements_text(rc))
 
@@ -430,7 +483,7 @@ def report_html(
         return "\n".join(report)
 
     # Unsupported compliance standard
-    if rc.compliance_standard not in SUPPORTED_COMPLIANCE_STANDARDS:
+    if rc.compliance_standard not in SUPPORTED_COMPLIANCE_STANDARDS_DESC:
         report.append(
             "<div class='conformance-err'>"
             "<p class='conformance-err-label'>"
@@ -447,31 +500,21 @@ def report_html(
         f"{SUPPORTED_COMPLIANCE_STANDARDS_DESC[rc.compliance_standard]}"
         " Conformance Results</h2>"
     )
+    if rc.maturity:
+        report.append(
+            f"<p class='conformance-res-maturity'>Maturity level: "
+            f"{_esc(rc.maturity)}</p>"
+        )
     report.append(f"<h3 class='conformance-res-status'>Conformant: {rc.compliant}</h3>")
 
     report.extend(_requirements_html(rc))
 
     report.append("</div>")  # End of conformance-res
 
-    # Components without required information
-    if rc.components_without_info:
-        report.append("<div class='conformance-mis'>")
-        report.append(
-            "<p class='conformance-mis-label'>"
-            "Missing required information in these components:"
-            "</p>"
-        )
-        report.append("<ul class='conformance-mis-list'>")
-        for info_name, components in rc.components_without_info:
-            component_names = [
-                _esc(name if name not in (None, "") else id) for name, id in components
-            ]
-            report.append(
-                f"<li>{info_name} ({len(components)}): "
-                f"{', '.join(component_names)}</li>"
-            )
-        report.append("</ul>")
-        report.append("</div>")
+    report.extend(_components_html(MISSING_REQUIRED, rc.components_without_info))
+    report.extend(
+        _components_html(MISSING_ADVISORY, rc.components_without_advisory_info)
+    )
 
     # Validation messages
     if rc.validation_messages:
@@ -514,7 +557,7 @@ def _sorted_edges(edges: dict[str, list[str]]) -> dict[str, list[str]]:
     Return edges with sources and their targets sorted.
 
     Relationships may be collected from an unordered set of SPDX 3 objects,
-    so sorting keeps the JSON output the same across runs.
+    so sorting keeps the reports the same across runs.
 
     Args:
         edges: Source ID to target IDs.

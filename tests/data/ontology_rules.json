@@ -1,0 +1,26 @@
+{
+ "_source": "Rule ids, slugs, levels and parents of the BOM vocabulary 0.9.0 (https://w3id.org/bom/): ntia2021.rules.json and fsct2024.rules.json, from docs/rules/ at tag v0.9.0 of https://github.com/bact/bom (CC0-1.0). To regenerate, copy id, slug, level and parent of each entry of 'rules' in those files.",
+ "ntia": [
+  {"id": "BOM-NTIA2021-DF-001", "slug": "ntia-component-supplier-missing", "level": "error", "parent": null},
+  {"id": "BOM-NTIA2021-DF-002", "slug": "ntia-component-name-missing", "level": "error", "parent": null},
+  {"id": "BOM-NTIA2021-DF-003", "slug": "ntia-component-version-missing", "level": "error", "parent": null},
+  {"id": "BOM-NTIA2021-DF-004", "slug": "ntia-component-identifier-missing", "level": "warning", "parent": null},
+  {"id": "BOM-NTIA2021-DF-005", "slug": "ntia-component-dependency-relationship-missing", "level": "error", "parent": null},
+  {"id": "BOM-NTIA2021-DF-006", "slug": "ntia-sbom-author-missing", "level": "error", "parent": null},
+  {"id": "BOM-NTIA2021-DF-007", "slug": "ntia-sbom-timestamp-missing", "level": "error", "parent": null}
+ ],
+ "fsct3": [
+  {"id": "BOM-FSCT2024-COMP-001", "slug": "fsct3-component-name-missing", "level": "error", "parent": null},
+  {"id": "BOM-FSCT2024-COMP-002", "slug": "fsct3-component-version-missing", "level": "error", "parent": null},
+  {"id": "BOM-FSCT2024-COMP-003", "slug": "fsct3-component-supplier-missing", "level": "error", "parent": null},
+  {"id": "BOM-FSCT2024-COMP-004", "slug": "fsct3-component-identifier-missing", "level": "error", "parent": null},
+  {"id": "BOM-FSCT2024-COMP-005", "slug": "fsct3-component-hash-missing", "level": "warning", "parent": null},
+  {"id": "BOM-FSCT2024-COMP-006", "slug": "fsct3-component-relationship-missing", "level": "error", "parent": null},
+  {"id": "BOM-FSCT2024-COMP-007", "slug": "fsct3-component-license-missing", "level": "error", "parent": null},
+  {"id": "BOM-FSCT2024-COMP-008", "slug": "fsct3-component-copyright-notice-missing", "level": "error", "parent": null},
+  {"id": "BOM-FSCT2024-META-001", "slug": "fsct3-sbom-author-missing", "level": "error", "parent": null},
+  {"id": "BOM-FSCT2024-META-002", "slug": "fsct3-sbom-timestamp-missing", "level": "error", "parent": null},
+  {"id": "BOM-FSCT2024-META-003", "slug": "fsct3-sbom-type-missing", "level": "warning", "parent": null},
+  {"id": "BOM-FSCT2024-META-004", "slug": "fsct3-sbom-primary-component-missing", "level": "error", "parent": null}
+ ]
+}

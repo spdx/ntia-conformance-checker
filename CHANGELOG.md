@@ -15,14 +15,84 @@ and this project adheres to [Semantic Versioning][semver].
 
 ## [Unreleased]
 
+### Added
+
+- `BaseChecker.components_without(element_id)` and
+  `BaseChecker.document_has(element_id)` give a checker's results by the
+  element ids that rules use, so every checker can be read by rule probes
+  (`probes.CheckerProtocol`). No check or report changes ([#520])
+- `RuleBasedChecker`, a checker whose requirements and verdict come from a
+  declarative spec (`rules/*.yaml` or a `Spec`), evaluated at the baseline
+  maturity level by default ([#524])
+- `-m`/`--mature LEVEL` in the CLI, and `maturity` in `SbomChecker`,
+  `RuleBasedChecker`, `NTIAChecker` and `FSCT3Checker`, check up to a maturity
+  level of the standard, given by number or id (for `fsct3`: `minimum`,
+  `recommended` or `aspirational`; FSCT 3rd ed. §2.2 "Baseline Attributes").
+  A level that the standard does not have is an error (exit code 2). Reports
+  state the level if it is not the default, 0; JSON has it as `maturityLevel`.
+  All current rules are at level 0, and a report for a higher level says so
+  ([#526])
+- `RuleBasedChecker.rule_results()` gives the outcome of every rule of the
+  standard (`present`, `missing`, `not-applicable`, `out-of-scope` or
+  `not-checked`) with its findings. JSON reports for `ntia` and `fsct3` list
+  them in `ruleResults` ([#535])
+- `sbom_specs` in a rule file limits a standard to some SBOM specifications,
+  e.g. `[spdx3]`; on others the rules that it checks are `not-applicable`, the
+  SBOM is not conformant, and the report says why ([#535])
+
 ### Changed
 
+- `NTIAChecker` and `FSCT3Checker` take their requirements from
+  `rules/ntia.yaml` and `rules/fsct3.yaml` through `RuleBasedChecker`. A wrong
+  compliance id is now reported before the file is read. The rules are
+  evaluated once, when the checker is
+  created: changing a `components_without_*` list afterwards does not change
+  what `check_compliance()` returns ([#525])
+- Rule ids of rule files follow the BOM vocabulary 0.9.0
+  (<https://w3id.org/bom/>), e.g.
+  `BOM-NTIA2021-DF-001` and `BOM-FSCT2024-COMP-001`. A rule file sets the
+  prefix with `rule_prefix`; without it the id starts with `SBOM-<ID>` ([#535])
+- SBOM type is recommended, not required, for `fsct3` (FSCT 3rd ed. §2.2.1.3
+  "Type"). This changes verdicts: an SBOM that lacks only its type, such as any
+  SPDX 2 SBOM that meets the other requirements, now conforms ([#535])
+- "Other Unique Identifiers" is recommended, not required, for `ntia` (NTIA 2021
+  IV. Minimum Elements > Data Fields: "should be used if they exist") ([#535])
+- For `ntia` and `fsct3`, the text and HTML reports show a failed
+  recommendation as `False (recommended, not required)`, and list components that miss
+  recommended information under "Missing recommended information in these
+  components:". That list is `components_without_advisory_info`;
+  `all_components_without_info` has only required information ([#535])
+- The FSCT3 dependency relationship check is rule `BOM-FSCT2024-COMP-006` (FSCT
+  3rd ed. §2.2.2.6 "Relationship"). `BOM-FSCT2024-META-005` is removed: §2.2.1
+  "SBOM Meta-Information" has four attributes. The check, its label and its JSON
+  key are the same ([#535])
 - "Dependency relationships provided?" counts `hasOptionalComponent` (SPDX 2
   `OPTIONAL_COMPONENT_OF`) as a dependency relationship, like `contains`; see
   Q6 in `FAQ.md` ([#505])
+- Rule slugs in `rules/ntia.yaml` and `rules/fsct3.yaml` follow the BOM
+  vocabulary 0.9.0 (<https://w3id.org/bom/>): `<spec>-<term>-missing`,
+  e.g. `fsct3-supplier-name-missing` is now `fsct3-component-supplier-missing`.
+  No report shows a slug yet ([#532])
+- The FSCT3 compliance standard id is `fsct3`, the id of its rule spec:
+  `--comply fsct3`, `SbomChecker(compliance="fsct3")`, and
+  `complianceStandard` in the JSON report, which was `fsct3-min` ([#519])
+- Compliance standard ids match exactly: `SbomChecker` took any id starting
+  with `fsct3`, such as `fsct3x`, as FSCT3, and now raises `ValueError`;
+  `--conform`, the alias of `--comply`, rejects an unknown id as a usage
+  error (exit code 2), not a traceback ([#519])
+
+### Deprecated
+
+- The `fsct3-min` compliance standard id; use `fsct3`. It still works: the
+  CLI logs a warning, and `SbomChecker` and `FSCT3Checker` give a
+  `DeprecationWarning`. "Minimum Expected" is one of the maturity levels of
+  FSCT 3rd ed. §2.2, not a separate standard ([#519])
 
 ### Fixed
 
+- The text and HTML reports list links to missing elements in sorted order;
+  the order could differ between runs. The JSON report already sorted them
+  ([#522])
 - `--comply bsi` on SPDX 2 input reports why it fails: BSI TR-03183-2
   v2.1.0 §4 "SBOM formats" requires SPDX 3.0.1 or higher. The format is the
   only requirement listed, and the other checks are skipped ([#502])
@@ -59,7 +129,15 @@ and this project adheres to [Semantic Versioning][semver].
 [#509]: https://github.com/spdx/ntia-conformance-checker/pull/509
 [#515]: https://github.com/spdx/ntia-conformance-checker/pull/515
 [#517]: https://github.com/spdx/ntia-conformance-checker/issues/517
+[#519]: https://github.com/spdx/ntia-conformance-checker/pull/519
+[#520]: https://github.com/spdx/ntia-conformance-checker/pull/520
+[#522]: https://github.com/spdx/ntia-conformance-checker/pull/522
 [#523]: https://github.com/spdx/ntia-conformance-checker/issues/523
+[#524]: https://github.com/spdx/ntia-conformance-checker/pull/524
+[#525]: https://github.com/spdx/ntia-conformance-checker/pull/525
+[#526]: https://github.com/spdx/ntia-conformance-checker/pull/526
+[#532]: https://github.com/spdx/ntia-conformance-checker/pull/532
+[#535]: https://github.com/spdx/ntia-conformance-checker/pull/535
 
 ## [6.1.1] - 2026-11-27
 
