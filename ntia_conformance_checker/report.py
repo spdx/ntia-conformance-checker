@@ -15,10 +15,7 @@ from enum import Enum
 from html import escape
 from typing import TYPE_CHECKING, Any
 
-from .constants import (
-    SUPPORTED_COMPLIANCE_STANDARDS,
-    SUPPORTED_COMPLIANCE_STANDARDS_DESC,
-)
+from .constants import SUPPORTED_COMPLIANCE_STANDARDS_DESC
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -45,6 +42,7 @@ class ReportContext:
     missing_element_ids: set[str] | None = None
     floating_component_ids: set[str] | None = None
     components_evaluated: bool = True
+    maturity: str = ""  # Maturity level to state; empty to state none
 
 
 _NOT_EVALUATED = (
@@ -200,10 +198,10 @@ def _iter_missing_links(rc: ReportContext) -> Iterator[tuple[str, str, str, str]
 
     Yields:
         tuple: (source label, source ID, target label, target ID), with the
-            source label capitalized.
+            source label capitalized; sorted by source ID, then target ID.
     """
     missing_ids = rc.missing_element_ids or set()
-    for source, targets in (rc.unknown_pointer_edges or {}).items():
+    for source, targets in _sorted_edges(rc.unknown_pointer_edges or {}).items():
         source_label = "Missing element" if source in missing_ids else "Element"
         for target in targets:
             target_label = "missing element" if target in missing_ids else "element"
@@ -320,7 +318,7 @@ def report_text(
         return "\n".join(report)
 
     # Unsupported compliance standard
-    if rc.compliance_standard not in SUPPORTED_COMPLIANCE_STANDARDS:
+    if rc.compliance_standard not in SUPPORTED_COMPLIANCE_STANDARDS_DESC:
         report.append(f"Unsupported compliance standard {rc.compliance_standard!r}")
         return "\n".join(report)
 
@@ -329,6 +327,8 @@ def report_text(
         f"{SUPPORTED_COMPLIANCE_STANDARDS_DESC[rc.compliance_standard]}"
         " Conformance Results\n"
     )
+    if rc.maturity:
+        report.append(f"Maturity level: {rc.maturity}\n")
     report.append(f"Conformant: {rc.compliant}\n")
     report.extend(_requirements_text(rc))
 
@@ -430,7 +430,7 @@ def report_html(
         return "\n".join(report)
 
     # Unsupported compliance standard
-    if rc.compliance_standard not in SUPPORTED_COMPLIANCE_STANDARDS:
+    if rc.compliance_standard not in SUPPORTED_COMPLIANCE_STANDARDS_DESC:
         report.append(
             "<div class='conformance-err'>"
             "<p class='conformance-err-label'>"
@@ -447,6 +447,11 @@ def report_html(
         f"{SUPPORTED_COMPLIANCE_STANDARDS_DESC[rc.compliance_standard]}"
         " Conformance Results</h2>"
     )
+    if rc.maturity:
+        report.append(
+            f"<p class='conformance-res-maturity'>Maturity level: "
+            f"{_esc(rc.maturity)}</p>"
+        )
     report.append(f"<h3 class='conformance-res-status'>Conformant: {rc.compliant}</h3>")
 
     report.extend(_requirements_html(rc))
@@ -514,7 +519,7 @@ def _sorted_edges(edges: dict[str, list[str]]) -> dict[str, list[str]]:
     Return edges with sources and their targets sorted.
 
     Relationships may be collected from an unordered set of SPDX 3 objects,
-    so sorting keeps the JSON output the same across runs.
+    so sorting keeps the reports the same across runs.
 
     Args:
         edges: Source ID to target IDs.

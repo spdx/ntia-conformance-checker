@@ -37,6 +37,27 @@ if TYPE_CHECKING:
     from spdx_tools.spdx.model.document import Document
     from spdx_tools.spdx.validation.validation_message import ValidationMessage
 
+# Component element ids (model.COMPONENT_ELEMENT_IDS) the checker evaluates,
+# each with the attribute listing the components that miss the element.
+_COMPONENT_ELEMENT_ATTRS: dict[str, str] = {
+    "name": "components_without_names",
+    "version": "components_without_versions",
+    "unique_identifier": "components_without_identifiers",
+    "supplier": "components_without_suppliers",
+    "concluded_license": "components_without_concluded_licenses",
+    "copyright_notice": "components_without_copyright_texts",
+}
+
+# Document element ids (model.DOCUMENT_ELEMENT_IDS) the checker evaluates,
+# each with the attribute that is truthy when the document has the element.
+_DOCUMENT_ELEMENT_ATTRS: dict[str, str] = {
+    "author": "doc_author",
+    "timestamp": "doc_timestamp",
+    "spec_version": "doc_version",
+    "dependency_relationship": "dependency_relationships",
+    "sbom_type": "sbom_gen_context",
+}
+
 
 # pylint: disable=too-many-instance-attributes,too-many-public-methods
 class BaseChecker(ABC):
@@ -72,7 +93,7 @@ class BaseChecker(ABC):
         ),
     }
 
-    compliance_standard: str = ""  # fsct3-min, ntia
+    compliance_standard: str = ""  # bsi, fsct3, ntia
     sbom_spec: str = ""  # spdx2, spdx3
 
     # These are detectable by spdx-tools, so not needed for now.
@@ -148,6 +169,11 @@ class BaseChecker(ABC):
     def conformance_messages(self) -> list[ValidationMessage]:
         """Conformance messages from compliance/conformance checks."""
         return self._conformance_messages
+
+    @property
+    def maturity(self) -> int:
+        """The ordinal of the highest maturity level evaluated; 0 is the baseline."""
+        return 0
 
     @abstractmethod
     def check_compliance(self) -> bool:
@@ -303,6 +329,55 @@ class BaseChecker(ABC):
             bool: True if no root or relationship refers to a missing element.
         """
         return not self.has_unknown_pointers
+
+    def components_without(self, element_id: str) -> list[tuple[str, str]]:
+        """
+        Retrieve the components that miss an element.
+
+        Rule probes read the results through this method and
+        :meth:`document_has`; see
+        :class:`~ntia_conformance_checker.probes.CheckerProtocol`.
+
+        An empty list does not always mean that every component has the
+        element: it is also empty when the file was not parsed or no
+        component was evaluated (see ``components_evaluated``). The lists
+        are the ones every checker shares; results a checker keeps under
+        other names, such as some of ``BSIChecker``, are not read.
+
+        Args:
+            element_id: A component element id; see
+                :data:`~ntia_conformance_checker.model.COMPONENT_ELEMENT_IDS`.
+
+        Returns:
+            list[tuple[str, str]]: (name, SPDX ID) of each evaluated component
+                that misses the element.
+
+        Raises:
+            ValueError: If the checker does not evaluate ``element_id``.
+        """
+        attr = _COMPONENT_ELEMENT_ATTRS.get(element_id)
+        if attr is None:
+            raise ValueError(f"Cannot evaluate component element {element_id!r}")
+        return list(getattr(self, attr))
+
+    def document_has(self, element_id: str) -> bool:
+        """
+        Check if the SBOM document has an element.
+
+        Args:
+            element_id: A document element id; see
+                :data:`~ntia_conformance_checker.model.DOCUMENT_ELEMENT_IDS`.
+
+        Returns:
+            bool: True if the document has the element.
+
+        Raises:
+            ValueError: If the checker does not evaluate ``element_id``.
+        """
+        attr = _DOCUMENT_ELEMENT_ATTRS.get(element_id)
+        if attr is None:
+            raise ValueError(f"Cannot evaluate document element {element_id!r}")
+        return bool(getattr(self, attr))
 
     def check_doc_version(self) -> bool:
         """Check if the document's specification version exists."""
@@ -506,6 +581,15 @@ class BaseChecker(ABC):
                 f"{', '.join([name for name, _ in components])}"
             )
 
+    def _maturity_label(self) -> str:
+        """
+        Get the maturity level to state in the text and HTML reports.
+
+        Returns:
+            str: The level, or empty to state none.
+        """
+        return ""
+
     def print_table_output(self, verbose: bool = False) -> None:
         """
         Print element-by-element result table.
@@ -529,6 +613,7 @@ class BaseChecker(ABC):
             missing_element_ids=getattr(self, "missing_element_ids", set()),
             floating_component_ids=getattr(self, "floating_component_ids", set()),
             components_evaluated=self.components_evaluated,
+            maturity=self._maturity_label(),
         )
 
         print(report_text(report_context, verbose))
@@ -553,6 +638,7 @@ class BaseChecker(ABC):
             missing_element_ids=getattr(self, "missing_element_ids", set()),
             floating_component_ids=getattr(self, "floating_component_ids", set()),
             components_evaluated=self.components_evaluated,
+            maturity=self._maturity_label(),
         )
 
         return report_html(report_context, verbose=True)
