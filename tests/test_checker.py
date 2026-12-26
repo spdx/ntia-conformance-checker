@@ -380,6 +380,24 @@ def test_sbomchecker_fsct3_spdx3_no_elements_missing() -> None:
     assert len(sbom.validation_messages) == 0
 
 
+@pytest.mark.parametrize(
+    "test_file,expected",
+    [
+        ("two_sboms.json", ["analyzed", "build"]),
+        ("two_sboms_second_without_type.json", []),
+    ],
+)
+def test_sbomchecker_spdx3_sbom_types_of_all_sboms(
+    test_file: str, expected: list[str]
+) -> None:
+    # Every /Software/Sbom in rootElement is checked, not only the first one
+    filepath = Path(__file__).parent / "data" / "spdx3" / test_file
+    sbom = sbom_checker.SbomChecker(
+        str(filepath), sbom_spec="spdx3", compliance="fsct3-min"
+    )
+    assert [t.rsplit("/", 1)[-1] for t in sbom.sbom_gen_context] == expected
+
+
 def test_sbomchecker_spdx3_package_dependency_relationship() -> None:
     test_file = (
         Path(__file__).parent
@@ -417,10 +435,11 @@ def test_sbomchecker_spdx3_missing_unique_identifiers() -> None:
     test_file = (
         Path(__file__).parent / "data" / "spdx3" / "missing_unique_identifiers.json"
     )
-    # SPDX 3 does not allow any element without a unique identifier,
-    # so we expect a ValueError to be raised.
-    with pytest.raises(ValueError):
-        sbom_checker.SbomChecker(str(test_file), sbom_spec="spdx3")
+    # SPDX 3 does not allow any element without a unique identifier: the file
+    # is a parsing error.
+    sbom = sbom_checker.SbomChecker(str(test_file), sbom_spec="spdx3")
+    assert sbom.parsing_errors
+    assert not sbom.compliant
 
 
 ### Other tests
