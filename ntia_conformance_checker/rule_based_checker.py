@@ -1,0 +1,214 @@
+# SPDX-FileCopyrightText: 2026-present SPDX contributors
+# SPDX-FileType: SOURCE
+# SPDX-License-Identifier: Apache-2.0
+
+"""Checker whose requirements and verdict come from a declarative spec."""
+
+from __future__ import annotations
+
+import inspect
+
+from .base_checker import _COMPONENT_ELEMENT_ATTRS, BaseChecker
+from .constants import DEFAULT_SBOM_SPEC
+from .model import COMPONENT_ELEMENT_IDS, Finding
+from .probes import lookup
+from .registry import get_spec
+from .spec import Spec, SpecRule
+
+
+def _element_id(rule: SpecRule) -> str:
+    """
+    Get the element that a rule checks.
+
+    Args:
+        rule: The rule.
+
+    Returns:
+        str: The element id that the rule's probe reads, or the rule's own
+            ``element_id`` if the probe does not take an ``attribute``.
+    """
+    attribute = rule.probe.params.get("attribute") if rule.probe else None
+    return str(attribute or rule.element_id)
+
+
+class RuleBasedChecker(BaseChecker):
+    """
+    Checker that evaluates the rules of a :class:`~.spec.Spec`.
+
+    Each active rule at the baseline maturity level is evaluated once, by its
+    probe, when the checker is created. Only rules with the ``requirement``
+    provision affect the verdict; the others are only reported. A spec
+    without such a rule accepts every valid, complete document.
+
+    The text and HTML reports are made for the registered standards only;
+    for another spec, use the JSON report or the attributes of the checker.
+    """
+
+    _maturity: int = 0  # Highest maturity level evaluated; 0 is the baseline
+
+    def __init__(
+        self,
+        file: str,
+        validate: bool = True,
+        compliance: str | Spec = "",
+        sbom_spec: str = DEFAULT_SBOM_SPEC,
+    ) -> None:
+        """
+        Initialize the rule-based checker.
+
+        Args:
+            file: The name of the file to be checked.
+            validate: Whether to validate the file.
+            compliance: The id of a registered spec, or a spec to use as is.
+            sbom_spec: The SBOM specification to be used.
+
+        Raises:
+            ValueError: If ``compliance`` is empty or not a registered spec id,
+                if ``sbom_spec`` is not supported, if two rules of the spec
+                have the same id, or if the checker cannot evaluate an active
+                rule of the spec.
+        """
+        if not compliance:
+            raise ValueError("No compliance standard given; use a spec id or a Spec.")
+        self._spec = (
+            compliance if isinstance(compliance, Spec) else get_spec(compliance)
+        )
+        self._check_rule_ids()
+        # BaseChecker.__init__ reads MIN_ELEMENTS to list the components
+        # that miss information.
+        self.MIN_ELEMENTS = self._min_elements()  # pylint: disable=invalid-name
+
+        super().__init__(
+            file=file, validate=validate, compliance=self._spec.id, sbom_spec=sbom_spec
+        )
+
+        self._rule_findings = {
+            self._spec.rule_id(rule): self._evaluate(rule)
+            for rule in self._spec.active_rules(self._maturity)
+        }
+        self.compliant = bool(self.doc) and self.check_compliance()
+        self.table_elements = [
+            (
+                rule.competency_question or self._spec.rule_id(rule),
+                self._passes(rule),
+            )
+            for rule in self._spec.active_rules(self._maturity)
+        ]
+
+    @property
+    def spec(self) -> Spec:
+        """The spec that the checker evaluates."""
+        return self._spec
+
+    def rule_findings(self) -> dict[str, list[Finding]]:
+        """
+        Retrieve the findings of each evaluated rule.
+
+        No findings does not always mean that a rule passes: a component rule
+        has none, but fails, when no component was evaluated (see
+        ``components_evaluated``).
+
+        Returns:
+            dict[str, list[Finding]]: Rule id to its findings, in spec order.
+        """
+        return {rule_id: list(found) for rule_id, found in self._rule_findings.items()}
+
+    def check_compliance(self) -> bool:
+        """
+        Check overall compliance with the spec.
+
+        Returns:
+            bool: True if the document was parsed and is valid, every element
+                it refers to is defined, and every blocking rule passes.
+        """
+        return (
+            bool(self.doc)
+            and not self.validation_messages
+            and self._all_referenced_elements_defined()
+            and all(
+                self._passes(rule) for rule in self._spec.blocking_rules(self._maturity)
+            )
+        )
+
+    def _check_rule_ids(self) -> None:
+        """
+        Check that every rule of the spec has its own id.
+
+        Raises:
+            ValueError: If a rule id cannot be composed, or two rules share one.
+        """
+        try:
+            ids = [self._spec.rule_id(rule) for rule in self._spec.rules]
+        except KeyError as err:
+            raise ValueError(f"Spec {self._spec.id!r}: {err.args[0]}") from err
+        duplicates = sorted({rule_id for rule_id in ids if ids.count(rule_id) > 1})
+        if duplicates:
+            raise ValueError(
+                f"Spec {self._spec.id!r}: duplicate rule ids: {', '.join(duplicates)}"
+            )
+
+    def _min_elements(self) -> list[str]:
+        """
+        Get the ``MIN_ELEMENTS`` names of the spec's active component rules.
+
+        Returns:
+            list[str]: Keys of ``_COMPONENTS_WITHOUT_INFO``, in spec order.
+        """
+        names = {
+            attr: name for name, (attr, _) in self._COMPONENTS_WITHOUT_INFO.items()
+        }
+        attrs = (
+            _COMPONENT_ELEMENT_ATTRS.get(_element_id(rule), "")
+            for rule in self._spec.active_rules(self._maturity)
+        )
+        return list(dict.fromkeys(names[attr] for attr in attrs if attr in names))
+
+    def _evaluate(self, rule: SpecRule) -> list[Finding]:
+        """
+        Run the probe of a rule.
+
+        Args:
+            rule: An active rule of the spec.
+
+        Returns:
+            list[Finding]: What the probe found; empty if nothing is missing.
+
+        Raises:
+            ValueError: If the rule has no registered probe, the probe does
+                not take the rule's parameters, or the checker does not
+                evaluate the rule's element.
+        """
+        where = f"Spec {self._spec.id!r}, rule {self._spec.rule_id(rule)}"
+        if rule.probe is None:
+            raise ValueError(f"{where}: active rule has no probe")
+        try:
+            probe = lookup(rule.probe.name)
+        except KeyError as err:
+            raise ValueError(f"{where}: {err.args[0]}") from err
+        try:
+            inspect.signature(probe).bind(self, **rule.probe.params)
+        except TypeError as err:
+            raise ValueError(
+                f"{where}: probe {rule.probe.name!r} does not take the "
+                f"parameters {sorted(rule.probe.params)}"
+            ) from err
+        try:
+            return list(probe(self, **rule.probe.params))
+        except ValueError as err:
+            raise ValueError(f"{where}: {err}") from err
+
+    def _passes(self, rule: SpecRule) -> bool:
+        """
+        Check if an evaluated rule passes.
+
+        Args:
+            rule: An active rule of the spec.
+
+        Returns:
+            bool: True if the rule has no findings and, for a rule on a
+                component element, components were evaluated.
+        """
+        findings = self._rule_findings[self._spec.rule_id(rule)]
+        if _element_id(rule) in COMPONENT_ELEMENT_IDS:
+            return self._all_provided(findings)
+        return not findings

@@ -15,11 +15,26 @@ and this project adheres to [Semantic Versioning][semver].
 
 ## [Unreleased]
 
+### Added
+
+- `BaseChecker.components_without(element_id)` and
+  `BaseChecker.document_has(element_id)` give a checker's results by the
+  element ids that rules use, so every checker can be read by rule probes
+  (`probes.CheckerProtocol`). No check or report changes ([#520])
+- `RuleBasedChecker`, a checker whose requirements and verdict come from a
+  declarative spec (`rules/*.yaml` or a `Spec`), evaluated at the baseline
+  maturity level. The command line and `SbomChecker` do not use it yet
+  ([#524])
+
 ### Changed
 
 - "Dependency relationships provided?" counts `hasOptionalComponent` (SPDX 2
   `OPTIONAL_COMPONENT_OF`) as a dependency relationship, like `contains`; see
   Q6 in `FAQ.md` ([#505])
+- Rule slugs in `rules/ntia.yaml` and `rules/fsct3.yaml` follow the BOM
+  vocabulary 0.9.0 (<https://w3id.org/bom/>): `<spec>-<term>-missing`,
+  e.g. `fsct3-supplier-name-missing` is now `fsct3-component-supplier-missing`.
+  No report shows a slug yet ([#532])
 
 ### Fixed
 
@@ -59,7 +74,10 @@ and this project adheres to [Semantic Versioning][semver].
 [#509]: https://github.com/spdx/ntia-conformance-checker/pull/509
 [#515]: https://github.com/spdx/ntia-conformance-checker/pull/515
 [#517]: https://github.com/spdx/ntia-conformance-checker/issues/517
+[#520]: https://github.com/spdx/ntia-conformance-checker/pull/520
 [#523]: https://github.com/spdx/ntia-conformance-checker/issues/523
+[#524]: https://github.com/spdx/ntia-conformance-checker/pull/524
+[#532]: https://github.com/spdx/ntia-conformance-checker/pull/532
 
 ## [6.1.1] - 2026-11-27
 
