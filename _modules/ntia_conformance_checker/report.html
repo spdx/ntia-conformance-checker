@@ -44,6 +44,7 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">enum</span><span class="w"> </span><span class="kn">import</span> <span class="n">Enum</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">html</span><span class="w"> </span><span class="kn">import</span> <span class="n">escape</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span><span class="p">,</span> <span class="n">Any</span>
 
@@ -88,9 +89,26 @@
 <span class="p">)</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_safe_attr</span><span class="p">(</span><span class="n">obj</span><span class="p">:</span> <span class="nb">object</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-    <span class="n">val</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
-    <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="n">val</span><span class="p">)</span> <span class="k">if</span> <span class="n">val</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span> <span class="k">else</span> <span class="s2">"N/A"</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_context_value</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Return a context field as text, or None if it is not set in Python.</span>
+
+<span class="sd">    Three representations are kept distinct here. In the Python model, an</span>
+<span class="sd">    unset ValidationContext field is None; that is what becomes JSON null</span>
+<span class="sd">    (and "N/A" in text and HTML). The SPDX keyword strings "None" and</span>
+<span class="sd">    "NoAssertion" are values, so they are returned as they are. An empty</span>
+<span class="sd">    string is also a value, distinct from unset, so it stays "" in JSON;</span>
+<span class="sd">    only the text and HTML display shows it as "N/A".</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">value</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">Enum</span><span class="p">):</span>
+        <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="n">value</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+    <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_safe_attr</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+    <span class="n">text</span> <span class="o">=</span> <span class="n">_context_value</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">text</span> <span class="k">if</span> <span class="n">text</span> <span class="ow">and</span> <span class="n">text</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">else</span> <span class="s2">"N/A"</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_esc</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
@@ -138,9 +156,9 @@
         <span class="n">report</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">msg</span><span class="o">.</span><span class="n">validation_message</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">verbose</span> <span class="ow">and</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">msg</span><span class="p">,</span> <span class="s2">"context"</span><span class="p">,</span> <span class="kc">None</span><span class="p">):</span>
             <span class="n">ctx</span> <span class="o">=</span> <span class="n">msg</span><span class="o">.</span><span class="n">context</span>
-            <span class="n">report</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"- SPDX ID: </span><span class="si">{</span><span class="n">_safe_attr</span><span class="p">(</span><span class="n">ctx</span><span class="p">,</span><span class="w"> </span><span class="s1">'spdx_id'</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-            <span class="n">report</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"- Parent ID: </span><span class="si">{</span><span class="n">_safe_attr</span><span class="p">(</span><span class="n">ctx</span><span class="p">,</span><span class="w"> </span><span class="s1">'parent_id'</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-            <span class="n">report</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"- Element type: </span><span class="si">{</span><span class="n">_safe_attr</span><span class="p">(</span><span class="n">ctx</span><span class="p">,</span><span class="w"> </span><span class="s1">'element_type'</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+            <span class="n">report</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"- SPDX ID: </span><span class="si">{</span><span class="n">_safe_attr</span><span class="p">(</span><span class="n">ctx</span><span class="o">.</span><span class="n">spdx_id</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+            <span class="n">report</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"- Parent ID: </span><span class="si">{</span><span class="n">_safe_attr</span><span class="p">(</span><span class="n">ctx</span><span class="o">.</span><span class="n">parent_id</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+            <span class="n">report</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"- Element type: </span><span class="si">{</span><span class="n">_safe_attr</span><span class="p">(</span><span class="n">ctx</span><span class="o">.</span><span class="n">element_type</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
         <span class="n">report</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">""</span><span class="p">)</span>
 
     <span class="k">return</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">report</span><span class="p">)</span></div>
@@ -176,11 +194,9 @@
             <span class="k">if</span> <span class="n">ctx</span><span class="p">:</span>
                 <span class="n">html</span> <span class="o">+=</span> <span class="s2">"&lt;p class='conformance-val-ctx-label'&gt;Validation context:&lt;/p&gt;</span><span class="se">\n</span><span class="s2">"</span>
                 <span class="n">html</span> <span class="o">+=</span> <span class="s2">"&lt;ul class='conformance-val-ctx'&gt;</span><span class="se">\n</span><span class="s2">"</span>
-                <span class="n">html</span> <span class="o">+=</span> <span class="sa">f</span><span class="s2">"&lt;li&gt;SPDX ID: </span><span class="si">{</span><span class="n">_esc</span><span class="p">(</span><span class="n">_safe_attr</span><span class="p">(</span><span class="n">ctx</span><span class="p">,</span><span class="w"> </span><span class="s1">'spdx_id'</span><span class="p">))</span><span class="si">}</span><span class="s2">&lt;/li&gt;</span><span class="se">\n</span><span class="s2">"</span>
-                <span class="n">html</span> <span class="o">+=</span> <span class="sa">f</span><span class="s2">"&lt;li&gt;Parent ID: </span><span class="si">{</span><span class="n">_esc</span><span class="p">(</span><span class="n">_safe_attr</span><span class="p">(</span><span class="n">ctx</span><span class="p">,</span><span class="w"> </span><span class="s1">'parent_id'</span><span class="p">))</span><span class="si">}</span><span class="s2">&lt;/li&gt;</span><span class="se">\n</span><span class="s2">"</span>
-                <span class="n">html</span> <span class="o">+=</span> <span class="p">(</span>
-                    <span class="sa">f</span><span class="s2">"&lt;li&gt;Element type: </span><span class="si">{</span><span class="n">_esc</span><span class="p">(</span><span class="n">_safe_attr</span><span class="p">(</span><span class="n">ctx</span><span class="p">,</span><span class="w"> </span><span class="s1">'element_type'</span><span class="p">))</span><span class="si">}</span><span class="s2">&lt;/li&gt;</span><span class="se">\n</span><span class="s2">"</span>
-                <span class="p">)</span>
+                <span class="n">html</span> <span class="o">+=</span> <span class="sa">f</span><span class="s2">"&lt;li&gt;SPDX ID: </span><span class="si">{</span><span class="n">_esc</span><span class="p">(</span><span class="n">_safe_attr</span><span class="p">(</span><span class="n">ctx</span><span class="o">.</span><span class="n">spdx_id</span><span class="p">))</span><span class="si">}</span><span class="s2">&lt;/li&gt;</span><span class="se">\n</span><span class="s2">"</span>
+                <span class="n">html</span> <span class="o">+=</span> <span class="sa">f</span><span class="s2">"&lt;li&gt;Parent ID: </span><span class="si">{</span><span class="n">_esc</span><span class="p">(</span><span class="n">_safe_attr</span><span class="p">(</span><span class="n">ctx</span><span class="o">.</span><span class="n">parent_id</span><span class="p">))</span><span class="si">}</span><span class="s2">&lt;/li&gt;</span><span class="se">\n</span><span class="s2">"</span>
+                <span class="n">html</span> <span class="o">+=</span> <span class="sa">f</span><span class="s2">"&lt;li&gt;Element type: </span><span class="si">{</span><span class="n">_esc</span><span class="p">(</span><span class="n">_safe_attr</span><span class="p">(</span><span class="n">ctx</span><span class="o">.</span><span class="n">element_type</span><span class="p">))</span><span class="si">}</span><span class="s2">&lt;/li&gt;</span><span class="se">\n</span><span class="s2">"</span>
                 <span class="n">html</span> <span class="o">+=</span> <span class="s2">"&lt;/ul&gt;</span><span class="se">\n</span><span class="s2">"</span>
         <span class="n">html</span> <span class="o">+=</span> <span class="s2">"&lt;/li&gt;</span><span class="se">\n</span><span class="s2">"</span>
     <span class="n">html</span> <span class="o">+=</span> <span class="s2">"&lt;/ul&gt;"</span>
@@ -193,26 +209,29 @@
 <a class="viewcode-back" href="../../ntia_conformance_checker.html#ntia_conformance_checker.report.get_validation_messages_json">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">get_validation_messages_json</span><span class="p">(</span>
     <span class="n">validation_messages</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">ValidationMessage</span><span class="p">],</span>
-<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]:</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]]:</span>
 <span class="w">    </span><span class="sd">"""Generates JSON-serializable list for validation messages and context details.</span>
 
 <span class="sd">    Args:</span>
 <span class="sd">        validation_messages (list[ValidationMessage]): List of validation messages.</span>
 
 <span class="sd">    Returns:</span>
-<span class="sd">        list[dict[str, str]]: JSON-serializable representation of the validation messages.</span>
+<span class="sd">        list[dict[str, str | None]]: JSON-serializable representation of the</span>
+<span class="sd">            validation messages. A field that is not set in Python (None)</span>
+<span class="sd">            becomes JSON null; an empty string stays "", and the SPDX</span>
+<span class="sd">            keyword strings "None" and "NoAssertion" stay as they are.</span>
 <span class="sd">    """</span>
-    <span class="n">json_output</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="n">json_output</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
 
     <span class="k">for</span> <span class="n">msg</span> <span class="ow">in</span> <span class="n">validation_messages</span><span class="p">:</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">msg</span><span class="p">,</span> <span class="s2">"validation_message"</span><span class="p">,</span> <span class="kc">None</span><span class="p">):</span>
             <span class="k">continue</span>
-        <span class="n">val_msg</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"message"</span><span class="p">:</span> <span class="n">msg</span><span class="o">.</span><span class="n">validation_message</span><span class="p">}</span>
+        <span class="n">val_msg</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"message"</span><span class="p">:</span> <span class="n">msg</span><span class="o">.</span><span class="n">validation_message</span><span class="p">}</span>
         <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">msg</span><span class="p">,</span> <span class="s2">"context"</span><span class="p">,</span> <span class="kc">None</span><span class="p">):</span>
             <span class="n">ctx</span> <span class="o">=</span> <span class="n">msg</span><span class="o">.</span><span class="n">context</span>
-            <span class="n">val_msg</span><span class="p">[</span><span class="s2">"spdxId"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">ctx</span><span class="p">,</span> <span class="s2">"spdx_id"</span><span class="p">,</span> <span class="s2">""</span><span class="p">))</span>
-            <span class="n">val_msg</span><span class="p">[</span><span class="s2">"parentId"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">ctx</span><span class="p">,</span> <span class="s2">"parent_id"</span><span class="p">,</span> <span class="s2">""</span><span class="p">))</span>
-            <span class="n">val_msg</span><span class="p">[</span><span class="s2">"elementType"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">ctx</span><span class="p">,</span> <span class="s2">"element_type"</span><span class="p">,</span> <span class="s2">""</span><span class="p">))</span>
+            <span class="n">val_msg</span><span class="p">[</span><span class="s2">"spdxId"</span><span class="p">]</span> <span class="o">=</span> <span class="n">_context_value</span><span class="p">(</span><span class="n">ctx</span><span class="o">.</span><span class="n">spdx_id</span><span class="p">)</span>
+            <span class="n">val_msg</span><span class="p">[</span><span class="s2">"parentId"</span><span class="p">]</span> <span class="o">=</span> <span class="n">_context_value</span><span class="p">(</span><span class="n">ctx</span><span class="o">.</span><span class="n">parent_id</span><span class="p">)</span>
+            <span class="n">val_msg</span><span class="p">[</span><span class="s2">"elementType"</span><span class="p">]</span> <span class="o">=</span> <span class="n">_context_value</span><span class="p">(</span><span class="n">ctx</span><span class="o">.</span><span class="n">element_type</span><span class="p">)</span>
         <span class="n">json_output</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">val_msg</span><span class="p">)</span>
 
     <span class="k">return</span> <span class="n">json_output</span></div>
