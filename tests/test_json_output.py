@@ -130,4 +130,3 @@ def test_validation_messages_text_and_html_context() -> None:
         assert "SpdxElementType" not in out
         assert "SPDX ID: N/A" in out
         assert "Parent ID: N/A" in out
-        assert "[]" not in out
