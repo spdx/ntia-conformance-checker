@@ -95,6 +95,38 @@
     <span class="p">}</span>
 
 
+<span class="c1"># External reference types that can hold a source code URI (SPDX 3.0.1</span>
+<span class="c1"># Core/Vocabularies/ExternalRefType), lower case. BSI TR-03183-2 v2.1.0 §8.2</span>
+<span class="c1"># Table 11 "Source code URI" maps it to ``sourceArtifact``. ``vcs`` counts too,</span>
+<span class="c1"># because §5.2.4 Table 5 "Source code URI" describes the URI as the source code</span>
+<span class="c1"># version in its repository, or the repository itself.</span>
+<span class="n">_SOURCE_CODE_REF_TYPES</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"sourceartifact"</span><span class="p">,</span> <span class="s2">"vcs"</span><span class="p">})</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_has_source_code_uri</span><span class="p">(</span><span class="n">obj</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Check whether an element has a source code URI.</span>
+
+<span class="sd">    The URI is a ``locator`` of an ``externalRef`` whose ``externalRefType``</span>
+<span class="sd">    is in ``_SOURCE_CODE_REF_TYPES``. ``locator`` is a list, and may be empty</span>
+<span class="sd">    (SPDX 3.0.1 Core/Classes/ExternalRef).</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        obj: The source artifact that ``generates`` the component.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        bool: True if ``obj`` has a ``sourceArtifact`` or ``vcs`` reference</span>
+<span class="sd">        with at least one non-blank locator.</span>
+<span class="sd">    """</span>
+    <span class="k">for</span> <span class="n">ext_ref</span> <span class="ow">in</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="s2">"externalRef"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">or</span> <span class="p">[]:</span>
+        <span class="n">ref_type</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">ext_ref</span><span class="p">,</span> <span class="s2">"externalRefType"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">ref_type</span><span class="o">.</span><span class="n">rsplit</span><span class="p">(</span><span class="s2">"/"</span><span class="p">,</span> <span class="n">maxsplit</span><span class="o">=</span><span class="mi">1</span><span class="p">)[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">_SOURCE_CODE_REF_TYPES</span><span class="p">:</span>
+            <span class="k">continue</span>
+        <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">loc</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">for</span> <span class="n">loc</span> <span class="ow">in</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">ext_ref</span><span class="p">,</span> <span class="s2">"locator"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">or</span> <span class="p">[]):</span>
+            <span class="k">return</span> <span class="kc">True</span>
+    <span class="k">return</span> <span class="kc">False</span>
+
+
 <span class="c1"># BSI TR-03183-2 v2.1.0 §4 "SBOM formats": an SBOM MUST be valid "System</span>
 <span class="c1"># Package Data Exchange (SPDX), version 3.0.1 or higher" (or CycloneDX 1.6+,</span>
 <span class="c1"># which this tool does not read). The version is the document's specVersion.</span>
@@ -717,6 +749,12 @@
 <span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Check if the component has a Source code URI.</span>
 <span class="sd">        BSI Requirement: MUST be included IF it exists (Additional Data Field).</span>
+
+<span class="sd">        BSI TR-03183-2 v2.1.0 §8.2 Table 11 "Source code URI": a source</span>
+<span class="sd">        artifact (``software_primaryPurpose`` ``source``) that ``generates``</span>
+<span class="sd">        the component, with a ``sourceArtifact`` external reference. A ``vcs``</span>
+<span class="sd">        reference counts too (§5.2.4 Table 5 "Source code URI"). Other</span>
+<span class="sd">        external reference types, or one without a locator, do not count.</span>
 <span class="sd">        """</span>
         <span class="n">missing</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">doc</span><span class="p">,</span> <span class="n">spdx3</span><span class="o">.</span><span class="n">SHACLObjectSet</span><span class="p">):</span>
@@ -748,7 +786,7 @@
                 <span class="n">purposes_str</span> <span class="o">=</span> <span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">p</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">purposes</span><span class="p">]</span>
 
                 <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="s2">"source"</span> <span class="ow">in</span> <span class="n">p</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">purposes_str</span><span class="p">):</span>
-                    <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="s2">"externalRef"</span><span class="p">,</span> <span class="p">[]):</span>
+                    <span class="k">if</span> <span class="n">_has_source_code_uri</span><span class="p">(</span><span class="n">obj</span><span class="p">):</span>
                         <span class="n">is_valid_source</span> <span class="o">=</span> <span class="kc">True</span>
 
             <span class="k">if</span> <span class="n">is_valid_source</span><span class="p">:</span>

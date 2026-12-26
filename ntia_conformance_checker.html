@@ -741,6 +741,11 @@ BSI Requirement: MAY be included (Optional Data Field).</p>
 <span class="sig-name descname"><span class="pre">get_components_without_source_code_uris</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">list</span><span class="p"><span class="pre">[</span></span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">str</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span></span><a class="reference internal" href="_modules/ntia_conformance_checker/bsi_checker.html#BSIChecker.get_components_without_source_code_uris"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#ntia_conformance_checker.bsi_checker.BSIChecker.get_components_without_source_code_uris" title="Link to this definition">¶</a></dt>
 <dd><p>Check if the component has a Source code URI.
 BSI Requirement: MUST be included IF it exists (Additional Data Field).</p>
+<p>BSI TR-03183-2 v2.1.0 §8.2 Table 11 “Source code URI”: a source
+artifact (<code class="docutils literal notranslate"><span class="pre">software_primaryPurpose</span></code> <code class="docutils literal notranslate"><span class="pre">source</span></code>) that <code class="docutils literal notranslate"><span class="pre">generates</span></code>
+the component, with a <code class="docutils literal notranslate"><span class="pre">sourceArtifact</span></code> external reference. A <code class="docutils literal notranslate"><span class="pre">vcs</span></code>
+reference counts too (§5.2.4 Table 5 “Source code URI”). Other
+external reference types, or one without a locator, do not count.</p>
 </dd></dl>
 
 <dl class="py method">
@@ -2561,6 +2566,11 @@ BSI Requirement: MAY be included (Optional Data Field).</p>
 <span class="sig-name descname"><span class="pre">get_components_without_source_code_uris</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">list</span><span class="p"><span class="pre">[</span></span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">str</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span></span><a class="reference internal" href="_modules/ntia_conformance_checker/bsi_checker.html#BSIChecker.get_components_without_source_code_uris"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#ntia_conformance_checker.BSIChecker.get_components_without_source_code_uris" title="Link to this definition">¶</a></dt>
 <dd><p>Check if the component has a Source code URI.
 BSI Requirement: MUST be included IF it exists (Additional Data Field).</p>
+<p>BSI TR-03183-2 v2.1.0 §8.2 Table 11 “Source code URI”: a source
+artifact (<code class="docutils literal notranslate"><span class="pre">software_primaryPurpose</span></code> <code class="docutils literal notranslate"><span class="pre">source</span></code>) that <code class="docutils literal notranslate"><span class="pre">generates</span></code>
+the component, with a <code class="docutils literal notranslate"><span class="pre">sourceArtifact</span></code> external reference. A <code class="docutils literal notranslate"><span class="pre">vcs</span></code>
+reference counts too (§5.2.4 Table 5 “Source code URI”). Other
+external reference types, or one without a locator, do not count.</p>
 </dd></dl>
 
 <dl class="py method">
