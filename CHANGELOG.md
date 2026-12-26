@@ -45,7 +45,7 @@ and this project adheres to [Semantic Versioning][semver].
   `OPTIONAL_COMPONENT_OF`) as a dependency relationship, like `contains`; see
   Q6 in `FAQ.md` ([#505])
 - Rule slugs in `rules/ntia.yaml` and `rules/fsct3.yaml` follow the BOM
-  vocabulary 0.3.0-dev (<https://w3id.org/bom/>): `<spec>-<term>-missing`,
+  vocabulary 0.9.0 (<https://w3id.org/bom/>): `<spec>-<term>-missing`,
   e.g. `fsct3-supplier-name-missing` is now `fsct3-component-supplier-missing`.
   No report shows a slug yet ([#532])
 - The FSCT3 compliance standard id is `fsct3`, the id of its rule spec:
