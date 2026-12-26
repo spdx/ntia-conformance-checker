@@ -7,6 +7,7 @@ Data license: CC0-1.0
 """
 
 import os
+from typing import Any
 
 import pytest
 
@@ -14,8 +15,11 @@ from ntia_conformance_checker import SbomChecker
 
 DATA_DIR = os.path.join(os.path.dirname(__file__), "data", "real_world_sboms")
 
+# Files that take more than a minute to parse; run them with ``--slow``.
+SLOW_FILES = {"spdx_sample_04.spdx"}
 
-def get_sbom_files() -> list[str]:
+
+def get_sbom_files() -> list[Any]:
     """
     Returns a list of all files in tests/data/real_world
     so pytest can generate a test case for each one.
@@ -27,7 +31,11 @@ def get_sbom_files() -> list[str]:
         f for f in os.listdir(DATA_DIR) if os.path.isfile(os.path.join(DATA_DIR, f))
     ]
 
-    return [f for f in files if not f.startswith(".")]
+    return [
+        pytest.param(f, marks=pytest.mark.slow) if f in SLOW_FILES else f
+        for f in files
+        if not f.startswith(".")
+    ]
 
 
 @pytest.mark.parametrize("filename", get_sbom_files())
