@@ -11,6 +11,7 @@ Some of the code here was originally in the BaseChecker class.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from enum import Enum
 from html import escape
 from typing import TYPE_CHECKING, Any
 
@@ -50,9 +51,26 @@ _NOT_EVALUATED = (
 )
 
 
-def _safe_attr(obj: object, name: str) -> str:
-    val = getattr(obj, name, None)
-    return str(val) if val not in (None, "") else "N/A"
+def _context_value(value: object) -> str | None:
+    """Return a context field as text, or None if it is not set in Python.
+
+    Three representations are kept distinct here. In the Python model, an
+    unset ValidationContext field is None; that is what becomes JSON null
+    (and "N/A" in text and HTML). The SPDX keyword strings "None" and
+    "NoAssertion" are values, so they are returned as they are. An empty
+    string is also a value, distinct from unset, so it stays "" in JSON;
+    only the text and HTML display shows it as "N/A".
+    """
+    if value is None:
+        return None
+    if isinstance(value, Enum):
+        return str(value.name)
+    return str(value)
+
+
+def _safe_attr(value: object) -> str:
+    text = _context_value(value)
+    return text if text and text.strip() else "N/A"
 
 
 def _esc(value: object) -> str:
@@ -95,9 +113,9 @@ def get_validation_messages_text(
         report.append(msg.validation_message)
         if verbose and getattr(msg, "context", None):
             ctx = msg.context
-            report.append(f"- SPDX ID: {_safe_attr(ctx, 'spdx_id')}")
-            report.append(f"- Parent ID: {_safe_attr(ctx, 'parent_id')}")
-            report.append(f"- Element type: {_safe_attr(ctx, 'element_type')}")
+            report.append(f"- SPDX ID: {_safe_attr(ctx.spdx_id)}")
+            report.append(f"- Parent ID: {_safe_attr(ctx.parent_id)}")
+            report.append(f"- Element type: {_safe_attr(ctx.element_type)}")
         report.append("")
 
     return "\n".join(report)
@@ -130,11 +148,9 @@ def get_validation_messages_html(
             if ctx:
                 html += "<p class='conformance-val-ctx-label'>Validation context:</p>\n"
                 html += "<ul class='conformance-val-ctx'>\n"
-                html += f"<li>SPDX ID: {_esc(_safe_attr(ctx, 'spdx_id'))}</li>\n"
-                html += f"<li>Parent ID: {_esc(_safe_attr(ctx, 'parent_id'))}</li>\n"
-                html += (
-                    f"<li>Element type: {_esc(_safe_attr(ctx, 'element_type'))}</li>\n"
-                )
+                html += f"<li>SPDX ID: {_esc(_safe_attr(ctx.spdx_id))}</li>\n"
+                html += f"<li>Parent ID: {_esc(_safe_attr(ctx.parent_id))}</li>\n"
+                html += f"<li>Element type: {_esc(_safe_attr(ctx.element_type))}</li>\n"
                 html += "</ul>\n"
         html += "</li>\n"
     html += "</ul>"
@@ -144,26 +160,29 @@ def get_validation_messages_html(
 
 def get_validation_messages_json(
     validation_messages: list[ValidationMessage],
-) -> list[dict[str, str]]:
+) -> list[dict[str, str | None]]:
     """Generates JSON-serializable list for validation messages and context details.
 
     Args:
         validation_messages (list[ValidationMessage]): List of validation messages.
 
     Returns:
-        list[dict[str, str]]: JSON-serializable representation of the validation messages.
+        list[dict[str, str | None]]: JSON-serializable representation of the
+            validation messages. A field that is not set in Python (None)
+            becomes JSON null; an empty string stays "", and the SPDX
+            keyword strings "None" and "NoAssertion" stay as they are.
     """
-    json_output: list[dict[str, str]] = []
+    json_output: list[dict[str, str | None]] = []
 
     for msg in validation_messages:
         if not getattr(msg, "validation_message", None):
             continue
-        val_msg = {"message": msg.validation_message}
+        val_msg: dict[str, str | None] = {"message": msg.validation_message}
         if getattr(msg, "context", None):
             ctx = msg.context
-            val_msg["spdxId"] = str(getattr(ctx, "spdx_id", ""))
-            val_msg["parentId"] = str(getattr(ctx, "parent_id", ""))
-            val_msg["elementType"] = str(getattr(ctx, "element_type", ""))
+            val_msg["spdxId"] = _context_value(ctx.spdx_id)
+            val_msg["parentId"] = _context_value(ctx.parent_id)
+            val_msg["elementType"] = _context_value(ctx.element_type)
         json_output.append(val_msg)
 
     return json_output

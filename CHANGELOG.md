@@ -80,25 +80,34 @@ and this project adheres to [Semantic Versioning][semver].
   element without `spdxId`, an unknown or abstract type, or a `@graph` that
   is not a list, is reported as a parsing error, not raised as an exception
   ([#507])
-- `--output-file` is honored with `--output print` (the default): the text
-  report is written to the file instead of only printing to the console
-  ([#517])
 - SPDX 3 SBOM type (FSCT3 "SBOM generation context") is read from the root
   that is an `Sbom`, not only from the first root; a document may have
   several roots ([#507])
 - When an SPDX 3 document has several roots that are an `Sbom`, the SBOM type
   is checked on each of them, and "SBOM generation context (SBOM type)
   provided?" is true only when every `Sbom` has a type ([#509])
+- `--comply bsi`: a source code URI must be an external reference of type
+  `sourceArtifact` (BSI TR-03183-2 v2.1.0 §8.2 Table 11 "Source code URI") or
+  `vcs` (a repository URL, §5.2.4 Table 5) with a locator; any other external
+  reference no longer counts ([#515])
+- `--output-file` is honored with `--output print` (the default): the text
+  report is written to the file instead of only printing to the console
+  ([#517])
+- Validation message context fields that are unset are `null` in the JSON
+  report instead of the string `"None"`, and `elementType` is the plain
+  enum name in JSON, text and HTML reports ([#523])
 
 [#502]: https://github.com/spdx/ntia-conformance-checker/pull/502
 [#505]: https://github.com/spdx/ntia-conformance-checker/pull/505
 [#506]: https://github.com/spdx/ntia-conformance-checker/pull/506
 [#507]: https://github.com/spdx/ntia-conformance-checker/pull/507
 [#509]: https://github.com/spdx/ntia-conformance-checker/pull/509
+[#515]: https://github.com/spdx/ntia-conformance-checker/pull/515
 [#517]: https://github.com/spdx/ntia-conformance-checker/issues/517
 [#519]: https://github.com/spdx/ntia-conformance-checker/pull/519
 [#520]: https://github.com/spdx/ntia-conformance-checker/pull/520
 [#522]: https://github.com/spdx/ntia-conformance-checker/pull/522
+[#523]: https://github.com/spdx/ntia-conformance-checker/issues/523
 [#524]: https://github.com/spdx/ntia-conformance-checker/pull/524
 [#525]: https://github.com/spdx/ntia-conformance-checker/pull/525
 [#526]: https://github.com/spdx/ntia-conformance-checker/pull/526
