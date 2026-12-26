@@ -1,5 +1,5 @@
 {
- "_source": "Rule ids, slugs, levels and parents of the BOM vocabulary 0.3.0-dev (https://w3id.org/bom/), from https://bact.github.io/bom/rules/ntia2021.rules.json and https://bact.github.io/bom/rules/fsct2024.rules.json (CC0-1.0), fetched 2026-12-24. To regenerate, copy id, slug, level and parent of each entry of 'rules' in those files.",
+ "_source": "Rule ids, slugs, levels and parents of the BOM vocabulary 0.9.0 (https://w3id.org/bom/): ntia2021.rules.json and fsct2024.rules.json, from docs/rules/ at tag v0.9.0 of https://github.com/bact/bom (CC0-1.0). To regenerate, copy id, slug, level and parent of each entry of 'rules' in those files.",
  "ntia": [
   {"id": "BOM-NTIA2021-DF-001", "slug": "ntia-component-supplier-missing", "level": "error", "parent": null},
   {"id": "BOM-NTIA2021-DF-002", "slug": "ntia-component-name-missing", "level": "error", "parent": null},
