@@ -363,3 +363,91 @@ def test_bsichecker_spdx3_spec_version(
 
     assert sbom.table_elements[0] == (SBOM_FORMAT_LABEL, accepted)
     assert sbom.compliant is accepted
+
+
+@pytest.mark.parametrize(
+    ("external_refs", "missing"),
+    [
+        pytest.param(
+            [("sourceArtifact", ["https://example.com/src.tar.gz"])],
+            False,
+            id="sourceArtifact",
+        ),
+        pytest.param(
+            [("vcs", ["https://example.com/repo.git"])],
+            False,
+            id="vcs",
+        ),
+        pytest.param(
+            [("sourceArtifact", ["https://example.com/a", "https://example.com/b"])],
+            False,
+            id="several-locators",
+        ),
+        pytest.param(
+            [("sourceArtifact", [" ", "https://example.com/src.tar.gz"])],
+            False,
+            id="blank-and-valid-locator",
+        ),
+        pytest.param(
+            [
+                ("documentation", ["https://example.com/docs"]),
+                ("sourceArtifact", ["https://example.com/src.tar.gz"]),
+            ],
+            False,
+            id="valid-ref-after-other-type",
+        ),
+        pytest.param(
+            [
+                ("sourceArtifact", []),
+                ("vcs", ["https://example.com/repo.git"]),
+            ],
+            False,
+            id="valid-ref-after-ref-without-locator",
+        ),
+        pytest.param(
+            [("documentation", ["https://example.com/docs"])],
+            True,
+            id="other-type",
+        ),
+        pytest.param([("sourceArtifact", None)], True, id="no-locator"),
+        pytest.param([("sourceArtifact", [])], True, id="empty-locator-list"),
+        pytest.param([("sourceArtifact", ["", " "])], True, id="blank-locators"),
+        pytest.param([("vcs", [" "])], True, id="vcs-blank-locator"),
+        pytest.param([], True, id="no-refs"),
+    ],
+)
+def test_bsichecker_source_code_uri_ref_type(
+    tmp_path: Path,
+    external_refs: list[tuple[str, list[str] | None]],
+    missing: bool,
+) -> None:
+    """
+    Only a sourceArtifact or vcs reference with a locator is a source code URI.
+
+    BSI TR-03183-2 v2.1.0 §5.2.4 Table 5 and §8.2 Table 11 "Source code URI".
+    """
+    refs: list[dict[str, str | list[str]]] = []
+    for ref_type, locators in external_refs:
+        ref: dict[str, str | list[str]] = {
+            "type": "ExternalRef",
+            "externalRefType": ref_type,
+        }
+        if locators is not None:
+            ref["locator"] = locators
+        refs.append(ref)
+
+    sbom_json = json.loads(
+        Path(BSI_DATA_DIR, "compliant_bsi_spdx3.json").read_text(encoding="utf-8")
+    )
+    for obj in sbom_json["@graph"]:
+        if obj.get("spdxId") == "https://example.com/spdx/source-01":
+            obj["externalRef"] = refs
+    test_file = tmp_path / "sbom.json"
+    test_file.write_text(json.dumps(sbom_json), encoding="utf-8")
+
+    sbom = BSIChecker(str(test_file), compliance="bsi", sbom_spec="spdx3")
+
+    assert not sbom.parsing_errors
+    assert bool(sbom.components_without_source_code_uris) is missing
+    # A source code URI is an additional data field: it does not decide compliance.
+    assert sbom.compliant
