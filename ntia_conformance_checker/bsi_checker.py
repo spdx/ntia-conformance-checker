@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 SPDX contributors
 # SPDX-FileType: SOURCE
 # SPDX-License-Identifier: Apache-2.0
+# pylint: disable=too-many-lines
 
 """BSI Minimum Elements checking functionality."""
 
