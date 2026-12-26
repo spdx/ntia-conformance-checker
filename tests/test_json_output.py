@@ -9,8 +9,18 @@ from pathlib import Path
 
 import pytest
 import rfc8785
+from spdx_tools.spdx.validation.validation_message import (
+    SpdxElementType,
+    ValidationContext,
+    ValidationMessage,
+)
 
 from ntia_conformance_checker.cli_utils import print_output
+from ntia_conformance_checker.report import (
+    get_validation_messages_html,
+    get_validation_messages_json,
+    get_validation_messages_text,
+)
 from ntia_conformance_checker.sbom_checker import SbomChecker
 
 SBOM_FILE = str(
@@ -67,3 +77,72 @@ def test_json_output_form(
     else:
         out = capsys.readouterr().out
         assert out == json.dumps(json.loads(out), indent=2, sort_keys=True) + "\n"
+
+
+def test_validation_messages_json_unset_context_is_null() -> None:
+    """Unset context fields are JSON null, not the string "None"."""
+    out = get_validation_messages_json(
+        [ValidationMessage("unset", ValidationContext())]
+    )
+    assert out == [
+        {"message": "unset", "spdxId": None, "parentId": None, "elementType": None}
+    ]
+    assert '"spdxId": null' in json.dumps(out)
+
+
+def test_validation_messages_json_empty_context_is_not_unset() -> None:
+    """An empty string is a value, distinct from an unset field."""
+    context = ValidationContext(spdx_id="", parent_id=" ")
+    out = get_validation_messages_json([ValidationMessage("empty", context)])
+    assert out[0]["spdxId"] == ""
+    assert out[0]["parentId"] == " "
+    assert '"spdxId": ""' in json.dumps(out)
+
+
+def test_validation_messages_json_element_type_is_plain_name() -> None:
+    """elementType is the enum name, not "SpdxElementType.PACKAGE"."""
+    out = get_validation_messages_json(
+        [
+            ValidationMessage(
+                "set",
+                ValidationContext(
+                    spdx_id="SPDXRef-Package",
+                    element_type=SpdxElementType.PACKAGE,
+                ),
+            )
+        ]
+    )
+    assert out[0]["spdxId"] == "SPDXRef-Package"
+    assert out[0]["parentId"] is None
+    assert out[0]["elementType"] == "PACKAGE"
+
+
+def test_validation_messages_json_spdx_keywords_are_kept() -> None:
+    """SPDX "None" and "NoAssertion" are values, not unset fields."""
+    out = get_validation_messages_json(
+        [
+            ValidationMessage(
+                "keyword",
+                ValidationContext(spdx_id="None", parent_id="NoAssertion"),
+            )
+        ]
+    )
+    assert out[0]["spdxId"] == "None"
+    assert out[0]["parentId"] == "NoAssertion"
+
+
+def test_validation_messages_text_and_html_context() -> None:
+    """Text and HTML show PACKAGE and N/A for unset or empty fields."""
+    messages = [
+        ValidationMessage(
+            "set", ValidationContext(element_type=SpdxElementType.PACKAGE)
+        ),
+        ValidationMessage("empty", ValidationContext(spdx_id="", parent_id=" ")),
+    ]
+    text = get_validation_messages_text(messages, verbose=True)
+    html = get_validation_messages_html(messages, verbose=True)
+    for out in (text, html):
+        assert "PACKAGE" in out
+        assert "SpdxElementType" not in out
+        assert "SPDX ID: N/A" in out
+        assert "Parent ID: N/A" in out
