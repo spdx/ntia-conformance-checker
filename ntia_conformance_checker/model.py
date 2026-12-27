@@ -12,6 +12,8 @@
 * :class:`RuleResult` -- the :data:`Outcome` of one rule on one SBOM, with
   its findings.
 
+* :class:`SbomResult` -- the results of one SBOM of a document with several.
+
 * ``ELEMENT_IDS`` -- the canonical, presence-oriented vocabulary used
   throughout YAML rules, probes, and ``BaseChecker`` accessors.  Singular,
   spec-aligned names.  *Document-level* and *component-level* checks use
@@ -31,7 +33,9 @@ class Finding:
 
     ``component_id`` is the SPDX-style identifier (e.g. ``"SPDXRef-Pkg-foo"``)
     for component-level findings, or the literal string ``"document"`` for
-    document-level findings.
+    document-level findings.  In the results of a document with several SBOMs,
+    it is the SPDX ID of the SBOM instead, unless the document as a whole and
+    all its SBOMs have the finding.
 
     ``component_name`` is the human-readable name when known (empty string
     for document-level findings or anonymous components).
@@ -76,6 +80,14 @@ class RuleResult:
     rule_id: str
     outcome: Outcome
     findings: tuple[Finding, ...] = ()
+
+
+@dataclass(frozen=True, kw_only=True)
+class SbomResult:
+    """The verdict and the rule results of one SBOM of a document with several."""
+
+    compliant: bool
+    rule_results: dict[str, RuleResult]
 
 
 # Canonical element-id vocabulary.  These strings appear verbatim in YAML

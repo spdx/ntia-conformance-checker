@@ -16,9 +16,10 @@ from spdx_tools.spdx.validation.validation_message import (
 
 from .base_checker import _COMPONENT_ELEMENT_ATTRS, BaseChecker
 from .constants import DEFAULT_SBOM_SPEC
-from .model import COMPONENT_ELEMENT_IDS, Finding, RuleResult
-from .probes import lookup
+from .model import COMPONENT_ELEMENT_IDS, Finding, RuleResult, SbomResult
+from .probes import CheckerProtocol, lookup
 from .registry import get_spec
+from .sbom_view import SbomView, combine_results
 from .spec import Provision, Spec, SpecRule
 
 if TYPE_CHECKING:
@@ -30,6 +31,9 @@ _NOT_EVALUATED = Finding(
     component_id="document",
     note="No component is reachable from the SBOM root, so none was evaluated.",
 )
+
+#: How many SBOMs a conformance message lists.
+_MAX_LISTED_SBOMS = 5
 
 
 def _element_id(rule: SpecRule) -> str:
@@ -45,6 +49,29 @@ def _element_id(rule: SpecRule) -> str:
     """
     attribute = rule.probe.params.get("attribute") if rule.probe else None
     return str(attribute or rule.element_id)
+
+
+def _rule_results_json(results: dict[str, RuleResult]) -> list[dict[str, Any]]:
+    """
+    Convert rule results to JSON types.
+
+    Args:
+        results: Rule id to its result.
+
+    Returns:
+        list[dict[str, Any]]: The results, in the same order.
+    """
+    return [
+        {
+            "id": result.rule_id,
+            "outcome": result.outcome,
+            "findings": [
+                {"id": f.component_id, "name": f.component_name, "note": f.note}
+                for f in result.findings
+            ],
+        }
+        for result in results.values()
+    ]
 
 
 # pylint: disable=too-many-instance-attributes
@@ -112,10 +139,11 @@ class RuleBasedChecker(BaseChecker):
             file=file, validate=validate, compliance=self._spec.id, sbom_spec=sbom_spec
         )
 
-        self._rule_results = {
-            result.rule_id: result for result in map(self._result, self._spec.rules)
-        }
+        self._rule_results = self._evaluate_rules(self)
+        self._sbom_results: dict[str, SbomResult] = {}
+        self._check_sboms()
         self.compliant = bool(self.doc) and self.check_compliance()
+        self._report_sboms_concerned()
         self._report_empty_maturity_levels()
         self._report_uncovered_sbom_spec()
         self._sort_components_by_provision()
@@ -151,9 +179,22 @@ class RuleBasedChecker(BaseChecker):
 
         Returns:
             dict[str, RuleResult]: Rule id to its result, in spec order. A
-                ``missing`` rule has at least one finding.
+                ``missing`` rule has at least one finding. If the document has
+                several SBOMs, a rule that is ``missing`` for one of them is
+                ``missing`` here too.
         """
         return dict(self._rule_results)
+
+    def sbom_results(self) -> dict[str, SbomResult]:
+        """
+        Retrieve the results of each SBOM of a document with several.
+
+        Returns:
+            dict[str, SbomResult]: SPDX ID of each SBOM in the ``rootElement``
+                of an SPDX 3 document to its results, in that order; empty if
+                there are fewer than two.
+        """
+        return dict(self._sbom_results)
 
     def rule_findings(self) -> dict[str, list[Finding]]:
         """
@@ -179,24 +220,36 @@ class RuleBasedChecker(BaseChecker):
             dict[str, Any]: The report of :class:`BaseChecker`, plus
                 ``ruleResults``: the result of every rule, in spec order, and
                 ``maturityLevel`` if the checker evaluates a level above the
-                baseline.
+                baseline. If the document has several SBOMs, ``sbomMinReport``
+                has the results of each.
         """
         level = {"maturityLevel": self._maturity} if self._maturity else {}
-        return {
+        report = {
             **super().output_json(),
             **level,
-            "ruleResults": [
+            "ruleResults": _rule_results_json(self._rule_results),
+        }
+        if self._sbom_results:
+            for rule in self._spec.rules:
+                # An SBOM with no component has none to list, so set it here
+                provided = report.get(rule.json_key or "")
+                missing = self._result_of(rule).outcome == "missing"
+                if missing and isinstance(provided, dict):
+                    provided["allProvided"] = False
+            report["sbomMinReport"] = [
                 {
-                    "id": result.rule_id,
-                    "outcome": result.outcome,
-                    "findings": [
-                        {"id": f.component_id, "name": f.component_name, "note": f.note}
-                        for f in result.findings
+                    "sbomId": sbom_id,
+                    "conformantReport": [
+                        {
+                            "complianceStandard": self.compliance_standard,
+                            "isConformant": sbom.compliant,
+                            "ruleResults": _rule_results_json(sbom.rule_results),
+                        }
                     ],
                 }
-                for result in self._rule_results.values()
-            ],
-        }
+                for sbom_id, sbom in self._sbom_results.items()
+            ]
+        return report
 
     def check_compliance(self) -> bool:
         """
@@ -205,7 +258,21 @@ class RuleBasedChecker(BaseChecker):
         Returns:
             bool: True if the document was parsed and is valid, every element
                 it refers to is defined, the spec covers its SBOM
-                specification, and no blocking rule is ``missing``.
+                specification, and no blocking rule is ``missing``, for the
+                document as a whole or for one of its SBOMs.
+        """
+        return self._complies(self._rule_results)
+
+    def _complies(self, results: dict[str, RuleResult]) -> bool:
+        """
+        Check the compliance of the document, or of one of its SBOMs.
+
+        Args:
+            results: Rule id to the result for the document or the SBOM.
+
+        Returns:
+            bool: True if the document has no problem that fails every SBOM in
+                it, and no blocking rule is ``missing``.
         """
         return (
             bool(self.doc)
@@ -213,10 +280,43 @@ class RuleBasedChecker(BaseChecker):
             and self._all_referenced_elements_defined()
             and self._spec.covers_sbom_spec(self.sbom_spec)
             and all(
-                self._result_of(rule).outcome != "missing"
+                results[self._spec.rule_id(rule)].outcome != "missing"
                 for rule in self._spec.blocking_rules(self._maturity)
             )
         )
+
+    def _check_sboms(self) -> None:
+        """Check each SBOM of a document with several, and combine the results."""
+        contents = self.adapter.get_sboms()
+        if not contents:
+            return
+        sboms = {c.sbom_id: self._evaluate_rules(SbomView(self, c)) for c in contents}
+        self._sbom_results = {
+            sbom_id: SbomResult(compliant=self._complies(results), rule_results=results)
+            for sbom_id, results in sboms.items()
+        }
+        self._rule_results = combine_results(self._rule_results, sboms)
+        self._has_dependency_relationship = all(
+            c.has_dependency_relationship for c in contents
+        )
+        self.dependency_relationships = self.check_dependency_relationships()
+        if not all(c.has_sbom_type for c in contents):
+            self.sbom_gen_context = []
+
+    def _evaluate_rules(
+        self, sbom: RuleBasedChecker | SbomView
+    ) -> dict[str, RuleResult]:
+        """
+        Evaluate every rule of the spec.
+
+        Args:
+            sbom: One SBOM of the document, or this checker for the document.
+
+        Returns:
+            dict[str, RuleResult]: Rule id to its result, in spec order.
+        """
+        results = (self._result(rule, sbom) for rule in self._spec.rules)
+        return {result.rule_id: result for result in results}
 
     def _maturity_label(self) -> str:
         """
@@ -273,6 +373,33 @@ class RuleBasedChecker(BaseChecker):
         if duplicates:
             raise ValueError(
                 f"Spec {self._spec.id!r}: duplicate rule ids: {', '.join(duplicates)}"
+            )
+
+    def _report_sboms_concerned(self) -> None:
+        """
+        Say which SBOMs of a document with several have a problem as a whole.
+
+        Such as no component, or no dependency relationship: unlike a component
+        without information, the text and HTML reports list it nowhere else.
+        """
+        concerned: dict[str, dict[str, None]] = {}
+        required = set()
+        for rule in self._reported_rules():
+            for finding in self._result_of(rule).findings:
+                if finding.component_id in self._sbom_results:
+                    text = finding.note or rule.warning or rule.element_id
+                    concerned.setdefault(text, {})[finding.component_id] = None
+                    if rule.provision == "requirement":
+                        required.add(text)
+        for text, sbom_ids in concerned.items():
+            listed = ", ".join(list(sbom_ids)[:_MAX_LISTED_SBOMS])
+            more = len(sbom_ids) - _MAX_LISTED_SBOMS
+            self._conformance_messages.append(
+                ValidationMessage(
+                    f"{'' if text in required else 'Advisory: '}{text} "
+                    f"SBOM: {listed}{f' and {more} more' if more > 0 else ''}",
+                    ValidationContext(),
+                )
             )
 
     def _report_uncovered_sbom_spec(self) -> None:
@@ -356,12 +483,13 @@ class RuleBasedChecker(BaseChecker):
             key=lambda rule: position.get(_element_id(rule), len(position)),
         )
 
-    def _evaluate(self, rule: SpecRule) -> list[Finding]:
+    def _evaluate(self, rule: SpecRule, sbom: CheckerProtocol) -> list[Finding]:
         """
         Run the probe of a rule.
 
         Args:
             rule: An active rule of the spec.
+            sbom: What the probe reads.
 
         Returns:
             list[Finding]: What the probe found; empty if nothing is missing.
@@ -379,23 +507,24 @@ class RuleBasedChecker(BaseChecker):
         except KeyError as err:
             raise ValueError(f"{where}: {err.args[0]}") from err
         try:
-            inspect.signature(probe).bind(self, **rule.probe.params)
+            inspect.signature(probe).bind(sbom, **rule.probe.params)
         except TypeError as err:
             raise ValueError(
                 f"{where}: probe {rule.probe.name!r} does not take the "
                 f"parameters {sorted(rule.probe.params)}"
             ) from err
         try:
-            return list(probe(self, **rule.probe.params))
+            return list(probe(sbom, **rule.probe.params))
         except ValueError as err:
             raise ValueError(f"{where}: {err}") from err
 
-    def _result(self, rule: SpecRule) -> RuleResult:
+    def _result(self, rule: SpecRule, sbom: RuleBasedChecker | SbomView) -> RuleResult:
         """
         Evaluate a rule, if it is in scope and applies to the SBOM.
 
         Args:
             rule: A rule of the spec.
+            sbom: One SBOM of the document, or this checker for the document.
 
         Returns:
             RuleResult: The outcome of the rule, with findings if ``missing``.
@@ -409,13 +538,13 @@ class RuleBasedChecker(BaseChecker):
         if rule.maturity > self._maturity:
             return RuleResult(rule_id=rule_id, outcome="out-of-scope")
         covered = self._spec.covers_sbom_spec(self.sbom_spec)
-        findings = tuple(self._evaluate(rule)) if covered else ()
+        findings = tuple(self._evaluate(rule, sbom)) if covered else ()
         if not self.doc:
             findings = (_UNPARSED,)
         elif not covered:
             return RuleResult(rule_id=rule_id, outcome="not-applicable")
         elif (
-            _element_id(rule) in COMPONENT_ELEMENT_IDS and not self.components_evaluated
+            _element_id(rule) in COMPONENT_ELEMENT_IDS and not sbom.components_evaluated
         ):
             findings = (_NOT_EVALUATED,)
         return RuleResult(

@@ -5,6 +5,7 @@
 """Blueprint interface for SBOM adapters."""
 
 from abc import ABC, abstractmethod
+from dataclasses import dataclass
 
 from spdx_tools.spdx.validation.validation_message import ValidationMessage
 
@@ -29,6 +30,25 @@ def is_blank_string(value: object, noassertion: bool = False) -> bool:
         return False
     text = value.strip().upper()
     return not text or (noassertion and text == "NOASSERTION")
+
+
+@dataclass(frozen=True)
+class SbomContent:
+    """
+    What one SBOM of a document with several holds.
+
+    Attributes:
+        sbom_id: SPDX ID of the SBOM.
+        component_ids: Packages reachable from the SBOM.
+        has_dependency_relationship: Whether an element reachable from the SBOM
+            declares a dependency relationship.
+        has_sbom_type: Whether the SBOM has an SBOM type.
+    """
+
+    sbom_id: str
+    component_ids: set[str]
+    has_dependency_relationship: bool
+    has_sbom_type: bool
 
 
 class SbomAdapter(ABC):
@@ -151,3 +171,13 @@ class SbomAdapter(ABC):
         "SBOM type" as one of baseline attributes, see Table 1 (p. 22) in:
         https://www.cisa.gov/resources-tools/resources/framing-software-component-transparency-2024
         """
+
+    def get_sboms(self) -> list[SbomContent]:
+        """
+        Get what each SBOM of a document with several holds.
+
+        Returns:
+            list[SbomContent]: The SBOMs; empty if the document has fewer than
+                two, or its specification allows only one.
+        """
+        return []

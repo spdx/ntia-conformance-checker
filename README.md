@@ -16,9 +16,10 @@ certain specification.
 
 It supports SPDX specification versions 2.2, 2.3, and 3.0.
 
-> Note that while the SPDX 3.0 specification allows for multiple SBOMs
-> within a single SPDX document, this tool currently limits support
-> to one SBOM per document.
+> Note that the SPDX 3.0 specification allows for multiple SBOMs within a
+> single SPDX document. For `ntia` and `fsct3`, the JSON report has the results
+> of each root SBOM. The text and HTML reports, and `bsi`, are about the document
+> as a whole.
 
 A web-based version of the tool is available (no installation needed) at:
 <https://tools.spdx.org/app/ntia_checker/>
@@ -196,6 +197,16 @@ standard with its outcome: `present`, `missing` (with what is missing),
 tool has no check for the rule yet). A rule without a check is `not-checked`
 on any SBOM. A checked rule is `missing` if the SBOM cannot be parsed or has
 no component to check.
+
+If the `rootElement` of an SPDX 3 document has more than one `Bom` or `Sbom`,
+`sbomMinReport` in the JSON has the verdict and the `ruleResults` of each, for
+`ntia` and `fsct3`. A rule that is `missing` for one of them is `missing` for
+the document too, so the document is conformant only if each of them is. The
+author, timestamp and specification version of the document count for all of
+them, and so does a problem of the document itself: if it is invalid or refers
+to an undefined element, no SBOM is conformant, although no rule is `missing`
+for that. A package that only the document refers to, not an SBOM, counts for
+the document only.
 
 To analyze an SPDX 3 JSON file, run:
 

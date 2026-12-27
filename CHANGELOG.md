@@ -36,6 +36,9 @@ and this project adheres to [Semantic Versioning][semver].
   standard (`present`, `missing`, `not-applicable`, `out-of-scope` or
   `not-checked`) with its findings. JSON reports for `ntia` and `fsct3` list
   them in `ruleResults` ([#535])
+- If an SPDX 3 document has several SBOMs (`Bom` or `Sbom` in its
+  `rootElement`), `RuleBasedChecker.sbom_results()` gives the results of each,
+  and JSON reports for `ntia` and `fsct3` list them in `sbomMinReport` ([#538])
 - `sbom_specs` in a rule file limits a standard to some SBOM specifications,
   e.g. `[spdx3]`; on others the rules that it checks are `not-applicable`, the
   SBOM is not conformant, and the report says why ([#535])
@@ -80,6 +83,10 @@ and this project adheres to [Semantic Versioning][semver].
   with `fsct3`, such as `fsct3x`, as FSCT3, and now raises `ValueError`;
   `--conform`, the alias of `--comply`, rejects an unknown id as a usage
   error (exit code 2), not a traceback ([#519])
+- For `ntia` and `fsct3`, an SPDX 3 document with several SBOMs conforms only if
+  each of them does. This changes verdicts: a dependency relationship, or a
+  component to check, no longer counts for an SBOM that does not reach it. The
+  reports name the SBOMs that lack one ([#538])
 
 ### Deprecated
 
@@ -138,6 +145,7 @@ and this project adheres to [Semantic Versioning][semver].
 [#526]: https://github.com/spdx/ntia-conformance-checker/pull/526
 [#532]: https://github.com/spdx/ntia-conformance-checker/pull/532
 [#535]: https://github.com/spdx/ntia-conformance-checker/pull/535
+[#538]: https://github.com/spdx/ntia-conformance-checker/pull/538
 
 ## [6.1.1] - 2026-11-27
 
