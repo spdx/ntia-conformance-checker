@@ -8,7 +8,7 @@ import logging
 import re
 from collections import deque
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any, Callable, cast
+from typing import TYPE_CHECKING, Any, Callable, Iterable, cast
 
 from spdx_python_model.bindings import v3_0_1 as spdx3
 from spdx_tools.spdx.model.relationship import RelationshipType
@@ -385,6 +385,42 @@ def analyze_graph(
             "but unknown_pointer_edges did not record it."
         )
 
+    return result
+
+
+def analyze_spdx3_sboms(
+    parsed_data: Any, spdx3_doc: Any, sbom_ids: Iterable[str]
+) -> dict[str, tuple[set[str], bool]]:
+    """
+    Analyze what each SBOM of an SPDX 3 document reaches.
+
+    An element that several SBOMs reach counts for each of them.
+
+    Args:
+        parsed_data: The parsed SBOM document.
+        spdx3_doc: The SPDX 3 ``SpdxDocument``.
+        sbom_ids: SPDX IDs of the SBOMs.
+
+    Returns:
+        dict[str, tuple[set[str], bool]]: SPDX ID of each SBOM to the packages
+            reachable from it, and whether an element reachable from it declares
+            a dependency relationship (see ``_has_dependency_relationship``).
+    """
+    graph = _build_spdx3_graph(parsed_data, spdx3_doc)
+    # Nothing is reached through the document, which leads to all its SBOMs
+    graph.traversal_edges.pop(get_spdx3_element_id(spdx3_doc), None)
+    is_known, all_package_ids = _get_known_predicate_and_package_ids(
+        "spdx3", parsed_data
+    )
+    result = {}
+    for sbom_id in sbom_ids:
+        node_ids = _traverse([sbom_id], graph.traversal_edges)
+        result[sbom_id] = (
+            node_ids & all_package_ids,
+            _has_dependency_relationship(
+                graph, node_ids, is_known, _SPDX3_NO_ELEMENT_VALUES
+            ),
+        )
     return result
 
 

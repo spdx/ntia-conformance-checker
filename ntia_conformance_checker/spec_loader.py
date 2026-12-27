@@ -11,8 +11,10 @@ the schema:
 .. code-block:: yaml
 
     spec:
-        id: ntia                                 # machine id; uppercased -> SPEC segment
+        id: ntia                                 # machine id; lowercase, hyphen-free
+        rule_prefix: BOM-NTIA2021                # optional; default SBOM-<ID>
         title: 2021 NTIA SBOM Minimum Elements
+        sbom_specs: [spdx2, spdx3]               # optional; default any
         uri: https://...
         taxonomies:                              # output-format-agnostic names
             category: ntia-minimum-elements
@@ -29,7 +31,7 @@ the schema:
           id: required
           title: Required
 
-    rules:                                       # id SBOM-NTIA-DF-001 is derived
+    rules:                                       # id BOM-NTIA2021-DF-001 is derived
         - number: 1
           slug: ntia-component-supplier-missing   # finding-framed; report_name derived
           spec_category: data-fields
@@ -53,6 +55,7 @@ from typing import Any, get_args, get_type_hints
 import yaml
 
 from . import probes
+from .constants import SUPPORTED_SBOM_SPECS
 from .model import ELEMENT_IDS
 from .spec import (
     DEFAULT_MATURITY_LEVELS,
@@ -87,11 +90,12 @@ _RULE_ALLOWED = {f.name for f in fields(SpecRule)} - {"probe"}
 _STATUS_VALUES: frozenset[str] = frozenset(get_args(Status))
 _PROVISION_VALUES: frozenset[str] = frozenset(get_args(Provision))
 
-# spec_id is uppercased into the SPEC segment of every rule id, so it must be a
+# Without a rule_prefix, spec_id is uppercased into rule ids, so it must be a
 # hyphen-free, uppercase-safe token (start with a letter, then letters/digits).
 _SPEC_ID_RE = re.compile(r"^[a-z][a-z0-9]*$")
 _KEBAB_RE = re.compile(r"^[a-z][a-z0-9]*(-[a-z0-9]+)*$")  # category id, rule slug
 _CATEGORY_CODE_RE = re.compile(r"^[A-Z][A-Z0-9]*$")  # CATEGORY segment of a rule id
+_RULE_PREFIX_RE = re.compile(r"^[A-Z][A-Z0-9]*(-[A-Z0-9]+)*$")  # e.g. BOM-NTIA2021
 
 
 def load_spec(path: str | Path) -> Spec:
@@ -130,6 +134,17 @@ def load_spec(path: str | Path) -> Spec:
         )
 
     taxonomies = _build_taxonomies(spec_block.pop("taxonomies", None), yaml_path)
+    spec_block["sbom_specs"] = _build_sbom_specs(
+        spec_block.get("sbom_specs", []), yaml_path
+    )
+    prefix = spec_block.get("rule_prefix", "")
+    if not isinstance(prefix, str) or (
+        prefix and not _RULE_PREFIX_RE.fullmatch(prefix)
+    ):
+        raise SpecLoadError(
+            f"{yaml_path}: spec rule_prefix must match {_RULE_PREFIX_RE.pattern!r}; "
+            f"got {prefix!r}"
+        )
     categories = tuple(
         _build_category(c, yaml_path)
         for c in _require_list(raw, "categories", yaml_path)
@@ -420,6 +435,32 @@ def _check_probe_attribute(probe: ProbeRef, element_id: str, path: Path) -> None
             f"{path}: rule element_id {element_id!r} differs from its probe "
             f"attribute {attr!r}"
         )
+
+
+def _build_sbom_specs(raw: Any, path: Path) -> tuple[str, ...]:
+    """
+    Validate the spec's ``sbom_specs`` list.
+
+    Args:
+        raw: The YAML value; an empty list means any SBOM specification.
+        path: The YAML file, for error messages.
+
+    Returns:
+        tuple[str, ...]: The SBOM specification ids, as listed.
+
+    Raises:
+        SpecLoadError: If ``raw`` is not a list of distinct supported ids.
+    """
+    if not isinstance(raw, list) or not all(
+        isinstance(v, str) and v in SUPPORTED_SBOM_SPECS for v in raw
+    ):
+        raise SpecLoadError(
+            f"{path}: spec sbom_specs must be a list drawn from "
+            f"{sorted(SUPPORTED_SBOM_SPECS)!r}; got {raw!r}"
+        )
+    if len(set(raw)) != len(raw):
+        raise SpecLoadError(f"{path}: spec sbom_specs has duplicates: {raw!r}")
+    return tuple(raw)
 
 
 def _build_taxonomies(raw: Any, path: Path) -> SpecTaxonomies:

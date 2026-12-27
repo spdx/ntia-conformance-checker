@@ -9,6 +9,11 @@
   Probes yield ``Finding`` objects; the SARIF / JSON / text emitters
   convert them to their output shape.
 
+* :class:`RuleResult` -- the :data:`Outcome` of one rule on one SBOM, with
+  its findings.
+
+* :class:`SbomResult` -- the results of one SBOM of a document with several.
+
 * ``ELEMENT_IDS`` -- the canonical, presence-oriented vocabulary used
   throughout YAML rules, probes, and ``BaseChecker`` accessors.  Singular,
   spec-aligned names.  *Document-level* and *component-level* checks use
@@ -19,6 +24,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Literal
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -27,7 +33,9 @@ class Finding:
 
     ``component_id`` is the SPDX-style identifier (e.g. ``"SPDXRef-Pkg-foo"``)
     for component-level findings, or the literal string ``"document"`` for
-    document-level findings.
+    document-level findings.  In the results of a document with several SBOMs,
+    it is the SPDX ID of the SBOM instead, unless the document as a whole and
+    all its SBOMs have the finding.
 
     ``component_name`` is the human-readable name when known (empty string
     for document-level findings or anonymous components).
@@ -45,6 +53,41 @@ class Finding:
     def is_document_level(self) -> bool:
         """True if this finding is about the SBOM document, not a component."""
         return self.component_id == "document"
+
+
+Outcome = Literal["present", "missing", "not-applicable", "out-of-scope", "not-checked"]
+"""Result of one rule on one SBOM.
+
+* ``present`` / ``missing`` -- the rule was checked and nothing / something is
+  missing. A rule is also ``missing`` if the SBOM could not be parsed or has
+  no component to check.
+* ``not-applicable`` -- the standard does not cover the SBOM's specification
+  (:attr:`Spec.sbom_specs`).
+* ``out-of-scope`` -- the rule is above the evaluated maturity level.
+* ``not-checked`` -- the checker has no check for the rule
+  (:attr:`SpecRule.status` is not ``active``), whatever the maturity level
+  and the SBOM's specification.
+"""
+
+
+@dataclass(frozen=True, kw_only=True)
+class RuleResult:
+    """The :data:`Outcome` of one rule and the findings behind it.
+
+    ``findings`` is empty unless the outcome is ``missing``.
+    """
+
+    rule_id: str
+    outcome: Outcome
+    findings: tuple[Finding, ...] = ()
+
+
+@dataclass(frozen=True, kw_only=True)
+class SbomResult:
+    """The verdict and the rule results of one SBOM of a document with several."""
+
+    compliant: bool
+    rule_results: dict[str, RuleResult]
 
 
 # Canonical element-id vocabulary.  These strings appear verbatim in YAML

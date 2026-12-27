@@ -12,13 +12,16 @@ from spdx_tools.spdx.validation.validation_message import (
     ValidationMessage,
 )
 
+from ntia_conformance_checker.graph_utils import analyze_spdx3_sboms
 from ntia_conformance_checker.spdx3_utils import (
     get_all_packages,
+    get_boms_from_spdx_document,
+    get_spdx3_element_id,
     iter_objects_with_property,
     iter_relationships_by_type,
 )
 
-from .adapter_interface import SbomAdapter, is_blank_string
+from .adapter_interface import SbomAdapter, SbomContent, is_blank_string
 
 _ELEMENT_INDIVIDUALS = spdx3.IndividualElement.NAMED_INDIVIDUALS
 _LICENSE_INDIVIDUALS = spdx3.expandedlicensing_IndividualLicensingInfo.NAMED_INDIVIDUALS
@@ -288,3 +291,31 @@ class Spdx3Adapter(SbomAdapter):
             sbom_types.extend(t for t in types if t not in sbom_types)
 
         return sbom_types
+
+    def get_sboms(self) -> list[SbomContent]:
+        """
+        Get what each ``Bom`` or ``Sbom`` in rootElement holds, in root order.
+
+        That is what the checker reaches from the ``rootElement`` of the SBOM,
+        "the root Element(s) of a tree of elements contained in a BOM" (SPDX
+        3.0.1 Core/Properties/rootElement), also in an SBOM inside it. Its
+        ``element`` list (Core/Classes/ElementCollection) is not read, as for
+        the document.
+        """
+        boms = {
+            get_spdx3_element_id(bom): bom
+            for bom in get_boms_from_spdx_document(self.spdx3_doc)
+        }
+        if len(boms) < 2:
+            return []
+        reached = analyze_spdx3_sboms(self.object_set, self.spdx3_doc, boms)
+        sboms = []
+        for bom_id, bom in boms.items():
+            component_ids, has_dependency_relationship = reached[bom_id]
+            has_sbom_type = bool(getattr(bom, "software_sbomType", None))
+            sboms.append(
+                SbomContent(
+                    bom_id, component_ids, has_dependency_relationship, has_sbom_type
+                )
+            )
+        return sboms
