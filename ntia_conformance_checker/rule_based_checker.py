@@ -15,7 +15,7 @@ from spdx_tools.spdx.validation.validation_message import (
 )
 
 from .base_checker import _COMPONENT_ELEMENT_ATTRS, BaseChecker
-from .constants import DEFAULT_SBOM_SPEC
+from .constants import DEFAULT_SBOM_SPEC, MATURITY_ADVISORY
 from .model import COMPONENT_ELEMENT_IDS, Finding, RuleResult
 from .probes import lookup
 from .registry import get_spec
@@ -319,7 +319,7 @@ class RuleBasedChecker(BaseChecker):
             return
         self._conformance_messages.append(
             ValidationMessage(
-                f"Advisory: no rule of {self._spec.id!r} is checked above maturity "
+                f"{MATURITY_ADVISORY}{self._spec.id!r} is checked above maturity "
                 f"level {highest}, so the result at level {self._maturity} is "
                 f"that of level {highest}.",
                 ValidationContext(),

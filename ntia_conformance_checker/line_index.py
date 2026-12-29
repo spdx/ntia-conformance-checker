@@ -25,7 +25,7 @@ def _ids(line: str) -> set[str]:
         line: A line of the file.
 
     Returns:
-        set[str]: The IDs, without those of blank nodes.
+        set[str]: The IDs, without empty ones and those of blank nodes.
     """
     ids = {element_id.strip() for element_id in _XML_ID.findall(line)}
     for literal in _JSON_ID.findall(line):
@@ -35,7 +35,7 @@ def _ids(line: str) -> set[str]:
             continue
     if match := _TEXT_ID.match(line):
         ids.add(match[2])
-    return {element_id for element_id in ids if not element_id.startswith("_:")}
+    return {i for i in ids if i and not i.startswith("_:")}
 
 
 def find_element_lines(file: str) -> dict[str, int]:

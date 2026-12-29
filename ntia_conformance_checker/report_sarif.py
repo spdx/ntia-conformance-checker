@@ -40,6 +40,7 @@ from importlib.metadata import PackageNotFoundError, version
 from typing import TYPE_CHECKING, Any, NamedTuple
 from urllib.parse import quote
 
+from .constants import MATURITY_ADVISORY
 from .line_index import find_element_lines
 
 if TYPE_CHECKING:
@@ -54,7 +55,9 @@ _SARIF_SCHEMA = "https://json.schemastore.org/sarif-2.1.0.json"
 _TOOL_NAME = "ntia-conformance-checker"
 _TOOL_URI = "https://github.com/spdx/ntia-conformance-checker"
 
+# Notifications, in the order that the driver describes them.
 _PARSING_ERROR = "spdx.parsing-error"
+_MATURITY_LEVEL = "sbomcheck.maturity-level"
 _VALIDATION_MESSAGE = "spdx.validation-message"
 _CONFORMANCE_MESSAGE = "spdx.conformance-message"
 _NOT_CONFORMANT = "spdx.not-conformant"
@@ -378,9 +381,13 @@ def _document_problems(checker: BaseChecker) -> Iterator[tuple[str, str, str, st
         (_CONFORMANCE_MESSAGE, checker.conformance_messages),
     ):
         for message in messages:
-            context = message.context
-            element_id = context.spdx_id or context.parent_id or ""
-            yield rule_id, message.validation_message, element_id, "element"
+            text = message.validation_message
+            if text.startswith(MATURITY_ADVISORY):  # See _invocation().
+                continue
+            element_id = message.context.spdx_id or message.context.parent_id or ""
+            if element_id not in text:  # Not every tool shows the location.
+                text += f" ({element_id})"
+            yield rule_id, text, element_id, "element"
     for source, targets in checker.unknown_pointer_edges.items():
         for target in targets:
             text = f"Element '{source}' links to '{target}', which the SBOM does "
@@ -463,8 +470,9 @@ def _add_unmet_requirements(
             "name": "".join(map(str.capitalize, re.split(r"[._]", rule_id))),
             "shortDescription": _message(text),
             "fullDescription": _message(text),
-            "help": _message(f"Add {item.what} to the SBOM."),
+            "help": _message(f"Provide {item.what}."),
             "defaultConfiguration": {"level": "error"},
+            "properties": {"tags": ["sbom", standard]},
         }
         run["results"].append(
             {
@@ -709,12 +717,15 @@ def _index_and_fingerprint(run: dict[str, Any]) -> None:
     """
     Complete the results of a run, so that tools can group and track them.
 
-    Each gets the index of its rule. One without a line also gets the partial
-    fingerprint that GitHub code scanning reads (§3.27.17 "partialFingerprints
-    property"); GitHub derives it from the line of any other. It is a hash of the
-    rule and the element, and for a problem in the document also the message, as
-    an element can have several; but not for an SBOM that cannot be read, which
-    has one result, whatever the error.
+    Each gets the index of its rule, and the partial fingerprint that GitHub code
+    scanning reads (§3.27.17 "partialFingerprints property"). It is a hash of the
+    file, the rule and the element, and for a problem in the document also the
+    message, as an element can have several; but not for an SBOM that cannot be
+    read, which has one result, whatever the error.
+
+    GitHub would hash the text at the line of the result instead. That changes
+    with any edit of the next few fields, which would reset the other alerts of
+    the component, and is the same for all results at the line.
 
     Args:
         run: The run, with all rules and results.
@@ -725,9 +736,9 @@ def _index_and_fingerprint(run: dict[str, Any]) -> None:
         rule_id = result["ruleId"]
         result["ruleIndex"] = index[rule_id]
         place = (result["locations"] or [{}])[0]
-        if "region" in place.get("physicalLocation", {}):
-            continue
-        parts = [rule_id, place.get("logicalLocations", [{}])[0].get("name", "")]
+        artifact = place.get("physicalLocation", {}).get("artifactLocation", {})
+        element = place.get("logicalLocations", [{}])[0].get("name", "")
+        parts = [artifact.get("uri", ""), rule_id, element]
         if rule_id in _DOCUMENT_RULES and rule_id != _UNREADABLE:
             parts.append(result["message"]["text"])
         text = json.dumps(parts)  # Any text, with lone surrogates escaped.
@@ -760,7 +771,11 @@ def _driver() -> dict[str, Any]:
             {
                 "id": _PARSING_ERROR,
                 "shortDescription": _message("The SBOM could not be parsed."),
-            }
+            },
+            {
+                "id": _MATURITY_LEVEL,
+                "shortDescription": _message("The maturity level adds no rule."),
+            },
         ],
         "rules": [
             {
@@ -788,6 +803,8 @@ def _invocation(checker: BaseChecker, sbom_file: _SbomFile) -> dict[str, Any]:
     Returns:
         dict[str, Any]: The invocation. It is not successful if the SBOM was
             not parsed, and then has a notification for each distinct error.
+            A remark on the chosen maturity level is about the tool, not the
+            SBOM (§3.20.22 "toolConfigurationNotifications property").
             If the user skipped validation, it disables that rule for the run
             (§3.20.5 "ruleConfigurationOverrides property", §3.50.2 "enabled
             property"); by default the rule is enabled.
@@ -806,6 +823,20 @@ def _invocation(checker: BaseChecker, sbom_file: _SbomFile) -> dict[str, Any]:
             for error in dict.fromkeys(map(sbom_file.hide_absolute, errors))
         ],
     }
+    remarks = [
+        message.validation_message
+        for message in checker.conformance_messages
+        if message.validation_message.startswith(MATURITY_ADVISORY)
+    ]
+    if remarks:
+        invocation["toolConfigurationNotifications"] = [
+            {
+                "descriptor": {"id": _MATURITY_LEVEL, "index": 1},
+                "level": "note",
+                "message": _message(remark),
+            }
+            for remark in remarks
+        ]
     if not checker.validate:
         index = list(_DOCUMENT_RULES).index(_VALIDATION_MESSAGE)
         invocation["ruleConfigurationOverrides"] = [

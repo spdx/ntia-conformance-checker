@@ -395,7 +395,7 @@ class BSIChecker(BaseChecker):
                 is not met, then one for each component that misses an element.
                 Only the format if the SBOM is SPDX 2, as nothing else is checked.
         """
-        checks = [("sbom_format", "an accepted SBOM format", self.sbom_format)]
+        checks = [("sbom_format", "SPDX version 3.0.1 or higher", self.sbom_format)]
         if self.sbom_spec == "spdx3":
             checks += [
                 ("sbom_creator", "a creator with an email or URL", self.doc_creator),

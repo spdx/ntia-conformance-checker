@@ -225,9 +225,11 @@ sbomcheck sbom.json --output sarif --output-file report.sarif
   other tools can match the path to the file. An SBOM outside the working
   directory is located by its file name only, with the base id `SBOMDIR`, and a
   warning is logged.
-- A result has the line that defines its element. It has none, but a fingerprint
-  to track it by, if it concerns the whole document or if the line is not
-  certain, as in JSON without line breaks and SPDX 2 RDF/XML.
+- A result has the line that defines its element. It has none if it concerns the
+  whole document or if the line is not certain, as in JSON without line breaks
+  and SPDX 2 RDF/XML.
+- A result has a fingerprint of the file, the rule and the element,
+  `primaryLocationLineHash`, so that GitHub can track it when the SBOM changes.
 - Element IDs are shown as the SBOM parser gives them. For an SPDX 2 RDF/XML
   file that uses relative references without `xml:base`, they can include a
   local path.
@@ -243,7 +245,7 @@ repository as code scanning alerts:
 permissions:
   contents: read
   security-events: write
-  actions: read  # only needed in a private repository
+  actions: read  # only for a private repository, which needs Code Security
 steps:
   - uses: actions/checkout@v7
   - run: pip install ntia-conformance-checker
@@ -255,11 +257,20 @@ steps:
       category: sbom-ntia  # one for each SBOM and standard
 ```
 
+- Require the job, not the code scanning check, in a pull request. GitHub
+  comments on and counts only alerts on lines that the pull request changes. If it
+  removes a supplier, for example, the alert is on the line with the ID of the
+  component, so only the job fails.
 - While the SBOM cannot be parsed, GitHub shows only that alert, and the others
   of the SBOM as fixed.
-- In a pull request, GitHub comments only on lines that it changes. If it removes
-  a supplier, for example, the job fails, but there is no comment, as the alert is
-  on the line with the ID of the component.
+- The upload logs a warning about an "inconsistent fingerprint value" for each
+  result with a line. It is harmless: GitHub keeps the fingerprint of the log.
+- Use an SBOM with line breaks. Without them GitHub cannot show the line, and
+  GitLab keeps only one result for each rule.
+- For an SBOM that is not committed, such as one made in the job, use the exit
+  code and another report format: the alerts would have no file to show.
+- GitLab reads the log, as `artifacts:reports:sarif`, only if the job succeeds.
+  Add `|| test $? -eq 1` to the command, and check the result in another job.
 
 To analyze an SPDX 3 JSON file, run:
 

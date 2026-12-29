@@ -31,6 +31,7 @@ DATA = Path(__file__).parent / "data"
         ('"comment": "\\"SPDXID\\": \\"a\\""', {}),
         ('"from": "a"\nPackageComment: SPDXID: a', {}),
         ('"SPDXID": "\\q"', {}),
+        ('"SPDXID": ""', {}),
         ("", {}),
     ],
 )

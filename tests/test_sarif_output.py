@@ -80,11 +80,10 @@ def _run(checker: BaseChecker, embed_sbom: bool = False) -> dict[str, Any]:
         assert result["kind"] == "fail"
         assert result["level"] in ("error", "warning", "note")
     prints = [
-        result.get("partialFingerprints", {}).get("primaryLocationLineHash")
+        result["partialFingerprints"]["primaryLocationLineHash"]
         for result in run["results"]
-        if "region" not in str(result["locations"])
     ]
-    assert all(prints) and len(set(prints)) == len(prints)
+    assert len(set(prints)) == len(prints)
     assert run["properties"]["conformant"] is checker.compliant
     if checker.compliant:
         failures = {"spdx.not-conformant", "spdx.unreadable-sbom"}
@@ -286,9 +285,8 @@ def test_validation_message(ids: tuple[str | None, str | None]) -> None:
     checker = _check(SPDX2, "ntia")
     context = ValidationContext(spdx_id=ids[0], parent_id=ids[1])
     checker.validation_messages.append(ValidationMessage("Wrong.", context))
-    (result,) = (
-        r for r in _run(checker)["results"] if r["message"]["text"] == "Wrong."
-    )
+    text = "Wrong." + next((f" ({i})" for i in ids if i), "")
+    (result,) = (r for r in _run(checker)["results"] if r["message"]["text"] == text)
     assert result["ruleId"] == "spdx.validation-message"
     assert result["level"] == "error"
     logical = result["locations"][0].get("logicalLocations", [])
@@ -307,7 +305,7 @@ def test_validation_message(ids: tuple[str | None, str | None]) -> None:
                 ("bsi.components", "", "a component to check"),
             ],
         ),
-        (SPDX2, [("bsi.sbom_format", "", "an accepted SBOM format")]),
+        (SPDX2, [("bsi.sbom_format", "", "SPDX version 3.0.1 or higher")]),
     ],
 )
 def test_checker_without_rules(path: str, found: list[tuple[str, str, str]]) -> None:
@@ -353,6 +351,32 @@ def test_fingerprint_of_document_problems() -> None:
     assert prints[0] == prints[1]
 
 
+def test_fingerprint_depends_on_the_file(tmp_path: Path) -> None:
+    """The same problem in another SBOM is another problem."""
+    prints: list[str] = []
+    for name in ("a.json", "b.json"):
+        shutil.copy(DATA / NO_SUPPLIER2, tmp_path / name)
+        run = _run(SbomChecker(str(tmp_path / name), compliance="ntia"))
+        prints += [str(result["partialFingerprints"]) for result in run["results"]]
+    assert prints and len(set(prints)) == len(prints)
+
+
+def test_maturity_level_without_rules() -> None:
+    """A remark on the chosen level is no problem of the SBOM (§3.20.22)."""
+    levels = tuple(SpecMaturity(level=n, id=f"m{n}", title="") for n in (0, 1))
+    spec = replace(get_spec("ntia"), maturity_levels=levels)
+    checker = RuleBasedChecker(str(DATA / SPDX2), compliance=spec, maturity=1)
+    assert len(checker.conformance_messages) == 1
+    message = checker.conformance_messages[0]
+    run = _run(checker)
+    assert not run["results"]
+    (remark,) = run["invocations"][0]["toolConfigurationNotifications"]
+    assert remark["message"]["text"] == message.validation_message
+    descriptor = remark["descriptor"]
+    notifications = run["tool"]["driver"]["notifications"]
+    assert notifications[descriptor["index"]]["id"] == descriptor["id"]
+
+
 def test_failure_without_another_error() -> None:
     """An SBOM that fails has an error, whatever the reason."""
     spec = replace(get_spec("ntia"), sbom_specs=("spdx3",))
@@ -363,7 +387,7 @@ def test_failure_without_another_error() -> None:
 
 @pytest.mark.parametrize("minified", [False, True])
 def test_line_and_fingerprint(tmp_path: Path, minified: bool) -> None:
-    """A result has the line of its element, or a fingerprint of rule and element."""
+    """A result has the line of its element; its fingerprint does not change."""
     data = json.loads((DATA / NO_SUPPLIER2).read_text(encoding="utf-8"))
     logs = []
     for change in (False, True):
@@ -381,10 +405,9 @@ def test_line_and_fingerprint(tmp_path: Path, minified: bool) -> None:
             region = place["physicalLocation"].get("region")
             assert (region is None) == minified
             if region:
-                assert "partialFingerprints" not in result
                 line = text.splitlines()[region["startLine"] - 1]
                 assert json.dumps(logical["name"]) in line
-            found[logical["name"]] = result.get("partialFingerprints")
+            found[logical["name"]] = result["partialFingerprints"]
         logs.append(found)
     solved = data["packages"][0]["SPDXID"]
     assert solved in logs[0]

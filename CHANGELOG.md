@@ -41,8 +41,8 @@ and this project adheres to [Semantic Versioning][semver].
   SBOM is not conformant, and the report says why ([#535])
 - SARIF 2.1.0 report: `--output sarif`, or `sarif-sbom` to embed the SBOM file,
   and `BaseChecker.output_sarif()`, for tools such as GitHub code scanning. Each
-  result is a problem, with the line of the SBOM element if known, or else a
-  fingerprint. `ntia` and `fsct3` also give their rules and the outcome of each
+  result is a problem, with a fingerprint and, if known, the line of the SBOM
+  element. `ntia` and `fsct3` also give their rules and the outcome of each
   one. The SBOM is located by its path relative to the working directory, or by
   its file name if it is outside
 - `check_limitation` of a rule in a rule file says what its check does not cover;
