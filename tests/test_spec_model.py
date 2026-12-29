@@ -99,8 +99,8 @@ def _ids(spec: Spec, rules: tuple[SpecRule, ...]) -> set[str]:
 
 def test_rule_id_derivation() -> None:
     s = _demo_spec()
-    assert s.rule_id(s.rules[0]) == "SBOM-DEMO-C-001"
-    assert s.rule_id(s.rules[1]) == "SBOM-DEMO-C-002"
+    assert s.rule_id(s.rules[0]) == "CUSTOM-DEMO-C-001"
+    assert s.rule_id(s.rules[1]) == "CUSTOM-DEMO-C-002"
 
 
 # ---- maturity target scoping --------------------------------------------
@@ -111,16 +111,16 @@ def test_active_rules_scoped_by_target() -> None:
     # target 0: maturity-0 active rules only (1, 3, 4); excludes mat-1 (2) and
     # catalogue-only (5).
     assert _ids(s, s.active_rules(0)) == {
-        "SBOM-DEMO-C-001",
-        "SBOM-DEMO-C-003",
-        "SBOM-DEMO-C-004",
+        "CUSTOM-DEMO-C-001",
+        "CUSTOM-DEMO-C-003",
+        "CUSTOM-DEMO-C-004",
     }
     # target 1: rule 2 comes into scope.
     assert _ids(s, s.active_rules(1)) == {
-        "SBOM-DEMO-C-001",
-        "SBOM-DEMO-C-002",
-        "SBOM-DEMO-C-003",
-        "SBOM-DEMO-C-004",
+        "CUSTOM-DEMO-C-001",
+        "CUSTOM-DEMO-C-002",
+        "CUSTOM-DEMO-C-003",
+        "CUSTOM-DEMO-C-004",
     }
     # None: no maturity filter (all active rules).
     assert _ids(s, s.active_rules()) == _ids(s, s.active_rules(1))
@@ -130,8 +130,8 @@ def test_blocking_rules_requirement_and_in_scope_only() -> None:
     s = _demo_spec()
     # target 0: only requirement + maturity<=0 -> rule 1 (3 recommendation,
     # 4 permission, 2 out of scope).
-    assert _ids(s, s.blocking_rules(0)) == {"SBOM-DEMO-C-001"}
-    assert _ids(s, s.blocking_rules(1)) == {"SBOM-DEMO-C-001", "SBOM-DEMO-C-002"}
+    assert _ids(s, s.blocking_rules(0)) == {"CUSTOM-DEMO-C-001"}
+    assert _ids(s, s.blocking_rules(1)) == {"CUSTOM-DEMO-C-001", "CUSTOM-DEMO-C-002"}
 
 
 def test_emitted_rules_not_maturity_filtered() -> None:
@@ -152,9 +152,9 @@ def test_max_maturity_and_ordinals() -> None:
 def test_provision_severity_mapping() -> None:
     s = _demo_spec()
     sev = {s.rule_id(r): s.severity(r) for r in s.rules}
-    assert sev["SBOM-DEMO-C-001"] == "error"  # requirement (default)
-    assert sev["SBOM-DEMO-C-003"] == "warning"  # recommendation
-    assert sev["SBOM-DEMO-C-004"] == "none"  # permission
+    assert sev["CUSTOM-DEMO-C-001"] == "error"  # requirement (default)
+    assert sev["CUSTOM-DEMO-C-003"] == "warning"  # recommendation
+    assert sev["CUSTOM-DEMO-C-004"] == "none"  # permission
 
 
 def test_default_provision_is_requirement() -> None:
@@ -234,7 +234,7 @@ def _write(tmp_path: Path, text: str) -> Path:
 def test_loader_flat_spec_gets_default_level(tmp_path: Path) -> None:
     s = load_spec(_write(tmp_path, _GOOD))
     assert [(m.level, m.id) for m in s.maturity_levels] == [(0, "required")]
-    assert s.rule_id(s.rules[0]) == "SBOM-DEMO-C-001"
+    assert s.rule_id(s.rules[0]) == "CUSTOM-DEMO-C-001"
 
 
 def test_element_concept_uris_defaults_empty_and_round_trips(tmp_path: Path) -> None:
@@ -452,7 +452,7 @@ def test_loader_keeps_quoted_scalars_as_strings(tmp_path: Path) -> None:
     text = _with("spec_clause_number: '1.10'").replace("code: C", "code: 'NO'")
     s = load_spec(_write(tmp_path, text))
     assert s.rules[0].spec_clause_number == "1.10"
-    assert s.rule_id(s.rules[0]) == "SBOM-DEMO-NO-001"
+    assert s.rule_id(s.rules[0]) == "CUSTOM-DEMO-NO-001"
 
 
 def test_loader_requires_baseline_level_zero(tmp_path: Path) -> None:
@@ -556,3 +556,12 @@ def test_loader_rule_prefix(tmp_path: Path) -> None:
     text = _GOOD.replace("id: demo", "id: demo\n  rule_prefix: BOM-DEMO2026")
     s = load_spec(_write(tmp_path, text))
     assert s.rule_id(s.rules[0]) == "BOM-DEMO2026-C-001"
+
+
+@pytest.mark.parametrize(
+    "path", sorted(_RULES_DIR.glob("*.yaml")), ids=lambda p: p.stem
+)
+def test_shipped_rule_ids_are_not_custom(path: Path) -> None:
+    """Only the example leaves out the prefix of the BOM vocabulary."""
+    prefix = load_spec(path).rule_prefix
+    assert prefix.startswith("BOM-") is (path.stem != "_example")
