@@ -70,7 +70,7 @@ _DOCUMENT_RULES: dict[str, tuple[str, str, str]] = {
     "spdx.unknown-pointer": (
         "SpdxUnknownPointer",
         "error",
-        "An SBOM must define every element that its relationships refer to.",
+        "An SBOM must define every element that its elements link to.",
     ),
     "spdx.floating-component": (
         "SpdxFloatingComponent",
@@ -254,8 +254,8 @@ def _artifact(
         embed_sbom: Whether to include the contents of the file.
 
     Returns:
-        dict[str, Any]: The artifact. The contents are left out if the file
-            cannot be read.
+        dict[str, Any]: The artifact. The contents are left out, with a
+            warning, if the file cannot be read.
     """
     artifact: dict[str, Any] = {
         "location": sbom_file.location,
@@ -265,7 +265,8 @@ def _artifact(
         try:
             with open(checker.file, "rb") as stream:
                 data = stream.read()
-        except (OSError, ValueError):
+        except (OSError, ValueError) as exc:
+            logging.warning("The SBOM is not embedded in the SARIF log: %s", exc)
             return artifact
         try:
             artifact["contents"] = {"text": data.decode("utf-8")}
@@ -330,8 +331,8 @@ def _document_problems(checker: BaseChecker) -> Iterator[tuple[str, str, str, st
             yield rule_id, message.validation_message, element_id, "element"
     for source, targets in checker.unknown_pointer_edges.items():
         for target in targets:
-            text = f"The relationship from '{source}' to '{target}' has an end "
-            text += "that the SBOM does not define."
+            text = f"Element '{source}' links to '{target}', which the SBOM does "
+            text += "not define."
             yield "spdx.unknown-pointer", text, source, "element"
     for component_id in checker.floating_component_ids:
         text = f"Component '{component_id}' is not connected to the SBOM root, "

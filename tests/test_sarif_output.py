@@ -46,7 +46,7 @@ UNORDERED = "graph_connectivity/unordered_output/unordered_output_spdx3.json"
 RDF = "missing_supplier_name/SPDXRdfExample-v2.3.spdx.rdf.xml"
 SUPPLIER_RULE = "BOM-NTIA2021-DF-001"
 
-POSIX_ONLY = pytest.mark.skipif(os.name == "nt", reason="Needs a POSIX path")
+POSIX_ONLY = pytest.mark.skipif(os.name == "nt", reason="Not possible on Windows")
 
 UNCHECKED = ("out-of-scope", "not-checked")
 
@@ -168,10 +168,15 @@ def test_fail_result(
     }
     if element:
         (logical,) = location["logicalLocations"]
-        assert logical["name"] == finding.component_id
+        assert logical == {
+            "name": finding.component_id,
+            "kind": "package",
+            "properties": {"elementName": finding.component_name},
+        }
         assert finding.component_name in result["message"]["text"]
     else:
         assert "logicalLocations" not in location
+        assert result["message"]["text"].startswith("The SBOM document is missing ")
 
 
 @pytest.mark.parametrize(
@@ -203,21 +208,21 @@ def test_rule_above_the_baseline(maturity: int) -> None:
     levels = tuple(SpecMaturity(level=n, id=f"m{n}", title="") for n in (0, 1))
     spec = replace(spec, rules=(spec.rules[1], rule), maturity_levels=levels)
     path = str(DATA / NO_SUPPLIER2)
-    run = _run(RuleBasedChecker(path, compliance=spec, maturity=maturity))
+    checker = RuleBasedChecker(path, False, compliance=spec, maturity=maturity)
+    run = _run(checker)
+    assert run["properties"]["maturityTarget"] == maturity
+    assert run["properties"]["sbomSpec"] == "spdx2"
     rules = run["tool"]["driver"]["rules"]
     index = next(i for i, r in enumerate(rules) if r["id"] == SUPPLIER_RULE)
     assert rules[index]["defaultConfiguration"]["enabled"] is False
     assert ("Not all." in rules[index]["fullDescription"]["text"]) == (maturity == 1)
-    assert (
-        run["invocations"][0].get("ruleConfigurationOverrides", [])
-        == [
-            {
-                "descriptor": {"id": SUPPLIER_RULE, "index": index},
-                "configuration": {"enabled": True},
-            }
-        ]
-        * maturity
-    )
+    skipped, *overrides = run["invocations"][0]["ruleConfigurationOverrides"]
+    assert skipped["descriptor"]["id"] == "spdx.validation-message"
+    override = {
+        "descriptor": {"id": SUPPLIER_RULE, "index": index},
+        "configuration": {"enabled": True},
+    }
+    assert overrides == [override] * maturity
 
 
 def test_spec_without_taxonomy_and_sbom_without_components(tmp_path: Path) -> None:
@@ -259,6 +264,24 @@ def test_document_problems() -> None:
         assert sorted(names) == sorted(elements)
         texts = [r["message"]["text"] for r in results]
         assert texts == sorted(texts)
+    source, targets = next(iter(pointers.items()))
+    text = f"'{source}' links to '{next(iter(targets))}', which the SBOM does not"
+    assert any(text in r["message"]["text"] for r in all_results)
+
+
+@pytest.mark.parametrize("ids", [("a", "b"), (None, "b"), (None, None)])
+def test_validation_message(ids: tuple[str | None, str | None]) -> None:
+    """A validation message is an error, located at its element or the parent."""
+    checker = _check(SPDX2, "ntia")
+    context = ValidationContext(spdx_id=ids[0], parent_id=ids[1])
+    checker.validation_messages.append(ValidationMessage("Wrong.", context))
+    (result,) = (
+        r for r in _run(checker)["results"] if r["message"]["text"] == "Wrong."
+    )
+    assert result["ruleId"] == "spdx.validation-message"
+    assert result["level"] == "error"
+    logical = result["locations"][0].get("logicalLocations", [])
+    assert [place["name"] for place in logical] == [i for i in ids if i][:1]
 
 
 @pytest.mark.parametrize(
@@ -295,7 +318,7 @@ def test_unparsable_file(tmp_path: Path, standard: str, sbom_spec: str) -> None:
 
 
 @pytest.mark.parametrize("file", ["", "no\0file.json"])
-def test_no_file(file: str) -> None:
+def test_no_file(file: str, caplog: pytest.LogCaptureFixture) -> None:
     """Without a file that can be read, the log says so and has no contents."""
     checker = SbomChecker(file, compliance="ntia")
     checker.parsing_errors.clear()
@@ -303,6 +326,7 @@ def test_no_file(file: str) -> None:
     assert "could not be read" in str(run["invocations"][0])
     assert ("artifacts" in run) == bool(file)
     assert "contents" not in run.get("artifacts", [{}])[0]
+    assert ("not embedded" in caplog.text) == bool(file)
 
 
 def test_taxon_guids_are_stable() -> None:
@@ -457,7 +481,7 @@ def test_location_outside_working_directory(
     assert _location(run) == expected
     warned = caplog.text.count("outside the working directory")
     assert warned == (expected[1] == "SBOMDIR")
-    assert str(tmp_path) not in json.dumps(run)
+    assert json.dumps(str(tmp_path))[1:-1] not in json.dumps(run)
 
 
 def test_location_on_another_drive(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -505,7 +529,7 @@ def test_no_absolute_path_in_messages(
         assert path in texts[0]
         quote = repr(str(given))[0]
         assert texts[1] == f"No {quote}{path}{quote} or {path}."
-        assert str(tmp_path) not in json.dumps(run, ensure_ascii=False)
+        assert json.dumps(str(tmp_path))[1:-1] not in json.dumps(run)
 
 
 def test_other_paths_in_messages_are_kept(
@@ -525,6 +549,7 @@ def test_other_paths_in_messages_are_kept(
     assert {text, "Wrong namespace: sbom.json"} <= texts
 
 
+@POSIX_ONLY
 def test_no_working_directory(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Without a working directory the SBOM is located by its file name."""
     checker = SbomChecker(str(DATA / SPDX2), compliance="ntia")
@@ -611,6 +636,7 @@ def test_cli(
         assert exc.value.code == (0 if path == SPDX2 else 1)
     log = capsys.readouterr().out
     assert log == out_file.read_text(encoding="utf-8")
+    assert log.isascii()  # So that any console can show it.
     assert next(iter(json.loads(log))) == "version"  # §3.13.2
     run = json.loads(log)["runs"][0]
     assert ("contents" in run["artifacts"][0]) == (output == "sarif-sbom")
