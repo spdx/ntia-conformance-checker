@@ -24,7 +24,7 @@ output format (text table, JSON, SARIF, future OSCAL):
 
 Rule identifiers follow the ``[SPEC]-[CATEGORY]-[NNN]`` convention of the
 BOM requirements ontology (https://w3id.org/bom), e.g.
-``BOM-NTIA2021-DF-001``.  ``SPEC`` is :attr:`Spec.rule_prefix`, or ``SBOM-``
+``BOM-NTIA2021-DF-001``.  ``SPEC`` is :attr:`Spec.rule_prefix`, or ``CUSTOM-``
 plus the uppercased :attr:`Spec.id` when that is empty -- the edition is part
 of the id because each edition is a distinct standard with its own
 requirements; ``CATEGORY`` is
@@ -352,7 +352,7 @@ class Spec:
     rule_prefix: str = ""
     """Prefix of every rule id, e.g. ``"BOM-NTIA2021"`` (source-spec token and
     edition year, as in the BOM requirements ontology).  Empty selects the
-    default ``SBOM-<ID>`` form."""
+    default ``CUSTOM-<ID>`` form."""
 
     sbom_specs: tuple[str, ...] = ()
     """SBOM specifications (``"spdx2"``, ``"spdx3"``) the standard can be checked
@@ -433,11 +433,11 @@ class Spec:
     def rule_id(self, rule: SpecRule) -> str:
         """Compose the rule id ``[SPEC]-[CAT]-[NNN]``.
 
-        The ``SPEC`` segment is :attr:`rule_prefix`, or ``SBOM-`` plus
+        The ``SPEC`` segment is :attr:`rule_prefix`, or ``CUSTOM-`` plus
         :attr:`id` uppercased when that is empty.
         """
         cat = self.category(rule.spec_category)
-        prefix = self.rule_prefix or f"SBOM-{self.id.upper()}"
+        prefix = self.rule_prefix or f"CUSTOM-{self.id.upper()}"
         return f"{prefix}-{cat.code}-{rule.number:03d}"
 
     def rule_uri(self, rule: SpecRule) -> str:

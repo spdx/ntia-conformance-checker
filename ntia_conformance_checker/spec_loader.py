@@ -12,7 +12,7 @@ the schema:
 
     spec:
         id: ntia                                 # machine id; lowercase, hyphen-free
-        rule_prefix: BOM-NTIA2021                # optional; default SBOM-<ID>
+        rule_prefix: BOM-NTIA2021                # optional; default CUSTOM-<ID>
         title: 2021 NTIA SBOM Minimum Elements
         sbom_specs: [spdx2, spdx3]               # optional; default any
         uri: https://...

@@ -112,7 +112,7 @@ rules:
     element_id: dependency_relationship
     element_description: dependency relationships
     competency_question: Dependency relationships provided?
-    warning: An SBOM should declare dependency relationships.
+    warning: An SBOM should declare at least one dependency relationship.
     probe:
       name: require_document_attribute
       params: { attribute: dependency_relationship }

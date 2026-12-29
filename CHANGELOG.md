@@ -56,7 +56,7 @@ and this project adheres to [Semantic Versioning][semver].
 - Rule ids of rule files follow the BOM vocabulary 0.9.0
   (<https://w3id.org/bom/>), e.g.
   `BOM-NTIA2021-DF-001` and `BOM-FSCT2024-COMP-001`. A rule file sets the
-  prefix with `rule_prefix`; without it the id starts with `SBOM-<ID>` ([#535])
+  prefix with `rule_prefix`; without it the id starts with `CUSTOM-<ID>` ([#535])
 - SBOM type is recommended, not required, for `fsct3` (FSCT 3rd ed. §2.2.1.3
   "Type"). This changes verdicts: an SBOM that lacks only its type, such as any
   SPDX 2 SBOM that meets the other requirements, now conforms ([#535])
@@ -71,6 +71,9 @@ and this project adheres to [Semantic Versioning][semver].
   3rd ed. §2.2.2.6 "Relationship"). `BOM-FSCT2024-META-005` is removed: §2.2.1
   "SBOM Meta-Information" has four attributes. The check, its label and its JSON
   key are the same ([#535])
+- The text of the dependency relationship rules, `BOM-NTIA2021-DF-005` and
+  `BOM-FSCT2024-COMP-006`, says what is checked: that the SBOM declares at least
+  one dependency relationship. The check is the same ([#535])
 - "Dependency relationships provided?" counts `hasOptionalComponent` (SPDX 2
   `OPTIONAL_COMPONENT_OF`) as a dependency relationship, like `contains`; see
   Q6 in `FAQ.md` ([#505])
