@@ -125,6 +125,11 @@ type = "organization"
 disable = "duplicate-code"
 ignore = ["_version.py"]
 
+[tool.pylint.typecheck]
+# SbomChecker() returns the checker of the standard, which pylint for Python 3.10
+# does not follow. The type checkers check these attributes.
+ignored-classes = ["SbomChecker"]
+
 [tool.ruff]
 line-length = 88 # Same as black
 indent-width = 4 # Same as black

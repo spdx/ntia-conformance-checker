@@ -9,6 +9,7 @@ __all__ = [
     "BSIChecker",
     "FSCT3Checker",
     "NTIAChecker",
+    "RuleBasedChecker",
     "SbomChecker",
 ]
 
@@ -16,6 +17,7 @@ from .base_checker import BaseChecker
 from .bsi_checker import BSIChecker
 from .fsct_checker import FSCT3Checker
 from .ntia_checker import NTIAChecker
+from .rule_based_checker import RuleBasedChecker
 from .sbom_checker import SbomChecker
 
 try:
