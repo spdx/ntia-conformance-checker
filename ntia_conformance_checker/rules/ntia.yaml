@@ -103,6 +103,8 @@ rules:
 
   # ---- Data Fields (document-level) ------------------------------------
 
+  # The limitation follows "IV. Minimum Elements > Practices and Processes >
+  # Known Unknowns", which asks for the completeness of the relationships.
   - number: 5
     slug: ntia-component-dependency-relationship-missing
     spec_category: data-fields

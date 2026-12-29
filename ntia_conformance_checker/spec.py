@@ -285,12 +285,12 @@ class SpecRule:
     SARIF emits it as the rule's ``shortDescription.text``; CLI / HTML /
     future localisers should consume it from here rather than re-inventing
     wording in code.  Empty falls back to
-    ``"{element_description.capitalize()} is missing."``."""
+    ``"{element_description} is missing."``."""
 
     check_limitation: str = ""
     """What the check of the rule does not cover of the clause that it cites, in
-    one sentence.  SARIF adds it to the rule's ``fullDescription.text``.  Empty if
-    the check covers the clause."""
+    one sentence.  SARIF adds it to the ``fullDescription.text`` of a rule that was
+    checked.  Empty if none is recorded."""
 
     # -- Maturity / provision / status ------------------------------------
 

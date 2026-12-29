@@ -681,8 +681,9 @@ class BaseChecker(ABC):
 
         Returns:
             dict[str, Any]: The log, with the verdict in
-                ``runs[0].properties`` and the problems in the SBOM document
-                that do not depend on the rules of the standard.
+                ``runs[0].properties``, the problems in the SBOM document that
+                do not depend on the rules of the standard, and one result if
+                the SBOM does not conform.
         """
         return report_sarif(self, embed_sbom=embed_sbom)
 

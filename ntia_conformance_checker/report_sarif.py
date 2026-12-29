@@ -11,7 +11,8 @@ https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/sarif-v2.1.0-errata01
 
 Every checker reports the tool, the SBOM file, problems in the SBOM document,
 and the verdict. A checker that evaluates a :class:`~.spec.Spec` also reports
-its rules, their categories, and the result of each rule.
+its rules, their categories, and the result of each rule. Any other checker
+reports one result for all the requirements that are not met.
 
 * A failure to parse the SBOM is a notification: it concerns the operation of
   the tool, and the run failed (§3.58.1, §3.58.6). Such a run has no results.
@@ -47,6 +48,7 @@ _TOOL_URI = "https://github.com/spdx/ntia-conformance-checker"
 _PARSING_ERROR = "spdx.parsing-error"
 _VALIDATION_MESSAGE = "spdx.validation-message"
 _CONFORMANCE_MESSAGE = "spdx.conformance-message"
+_NOT_CONFORMANT = "spdx.not-conformant"
 
 # URI base ids (§3.4.4 "uriBaseId property") and what they stand for: the first
 # for an SBOM file under the working directory, the second for any other.
@@ -224,7 +226,7 @@ def _sbom_file(file: str) -> _SbomFile:
     paths = {file} if os.path.isabs(file) else set()
     try:
         paths |= {os.path.abspath(file), os.path.realpath(file)}
-    except OSError:  # No working directory.
+    except (OSError, ValueError):  # No working directory, or not a valid path.
         pass
     paths |= {repr(path)[1:-1] for path in paths}  # As in error messages.
     # Not a part of a longer path or address.
@@ -263,7 +265,7 @@ def _artifact(
         try:
             with open(checker.file, "rb") as stream:
                 data = stream.read()
-        except OSError:
+        except (OSError, ValueError):
             return artifact
         try:
             artifact["contents"] = {"text": data.decode("utf-8")}
@@ -388,6 +390,45 @@ def _document_results(
     ]
 
 
+def _add_unlisted_failure(
+    run: dict[str, Any], checker: BaseChecker, sbom_file: _SbomFile
+) -> None:
+    """
+    Add to a run that the SBOM does not conform, for a checker without rules.
+
+    Without this result, the log of an SBOM that fails could say that nothing
+    was found (§3.14.23 "results property").
+
+    Args:
+        run: The run to add to. It gets the rule, and one result if the SBOM was
+            parsed and is not conformant.
+        checker: The checker, which has no spec to take rules from.
+        sbom_file: How the log refers to the SBOM file.
+    """
+    run["tool"]["driver"]["rules"].append(
+        {
+            "id": _NOT_CONFORMANT,
+            "name": "SpdxNotConformant",
+            "shortDescription": _message("An SBOM must conform to the standard."),
+            "defaultConfiguration": {"level": "error"},
+        }
+    )
+    if not checker.doc or checker.compliant:
+        return
+    text = f"The SBOM does not conform to '{checker.compliance_standard}'. "
+    text += "The SARIF log does not list the requirements that are not met; use "
+    text += "another report format to see them."
+    run["results"].append(
+        {
+            "ruleId": _NOT_CONFORMANT,
+            "kind": "fail",
+            "level": "error",
+            "message": _message(text),
+            "locations": _locations(sbom_file),
+        }
+    )
+
+
 # ---- Rules and taxonomy ---------------------------------------------------
 
 
@@ -470,11 +511,11 @@ def _descriptor(spec: Spec, rule: SpecRule, checked: bool) -> dict[str, Any]:
     Args:
         spec: The standard.
         rule: A rule of the standard.
-        checked: Whether the rule is in the scope of the check
-            (§3.50.2 "enabled property").
+        checked: Whether the checker evaluated the rule.
 
     Returns:
-        dict[str, Any]: The rule metadata.
+        dict[str, Any]: The rule metadata. Its default configuration (§3.50.1)
+            enables a rule that is checked at the baseline maturity level.
     """
     short = rule.warning or f"{rule.element_description or rule.slug} is missing."
     clause = " ".join(filter(None, (rule.spec_clause_number, rule.spec_clause_name)))
@@ -495,6 +536,7 @@ def _descriptor(spec: Spec, rule: SpecRule, checked: bool) -> dict[str, Any]:
         "status": rule.status,
     }
     uri = spec.rule_uri(rule)
+    enabled = checked and rule.maturity == 0
     relationships = []
     if spec.taxonomies.category:  # §3.53.3 "kinds property"
         taxon = _taxon_ref(spec, rule.spec_category)
@@ -507,7 +549,7 @@ def _descriptor(spec: Spec, rule: SpecRule, checked: bool) -> dict[str, Any]:
         "fullDescription": _message(full),
         "help": _message(f"See {source}."),
         **({"helpUri": uri} if uri else {}),
-        "defaultConfiguration": {"enabled": checked, "level": spec.severity(rule)},
+        "defaultConfiguration": {"enabled": enabled, "level": spec.severity(rule)},
         "relationships": relationships,
         "properties": properties,
     }
@@ -648,6 +690,48 @@ def _invocation(checker: BaseChecker, sbom_file: _SbomFile) -> dict[str, Any]:
     return invocation
 
 
+def _add_rules(
+    run: dict[str, Any],
+    checker: BaseChecker,
+    spec: Spec,
+    outcomes: Mapping[str, RuleResult],
+    sbom_file: _SbomFile,
+) -> None:
+    """
+    Add the rules of a standard, their categories and their results to a run.
+
+    A rule that the maturity level of the run turns on is off by default, so the
+    invocation overrides its configuration (§3.20.5
+    "ruleConfigurationOverrides property").
+
+    Args:
+        run: The run to add to.
+        checker: The checker with results to report.
+        spec: The standard that the checker evaluates.
+        outcomes: Rule id to its result, for every rule of ``spec``.
+        sbom_file: How the log refers to the SBOM file.
+    """
+    driver = run["tool"]["driver"]
+    overrides = []
+    for rule in spec.emitted_rules():
+        result = outcomes[spec.rule_id(rule)]
+        checked = result.outcome not in ("out-of-scope", "not-checked")
+        if checked and rule.maturity > 0:
+            reference = {"id": result.rule_id, "index": len(driver["rules"])}
+            overrides.append(
+                {"descriptor": reference, "configuration": {"enabled": True}}
+            )
+        driver["rules"].append(_descriptor(spec, rule, checked))
+        if checker.doc:
+            run["results"] += _rule_results(checker, spec, rule, result, sbom_file)
+    if overrides:
+        invocation = run["invocations"][0]
+        invocation.setdefault("ruleConfigurationOverrides", []).extend(overrides)
+    if spec.taxonomies.category:  # §3.14.8 "taxonomies property"
+        run["taxonomies"] = [_taxonomy(spec)]
+        driver["supportedTaxonomies"] = [_taxonomy_ref(spec)]
+
+
 def report_sarif(
     checker: BaseChecker,
     spec: Spec | None = None,
@@ -658,8 +742,10 @@ def report_sarif(
     Build a SARIF 2.1.0 log (§3.13 "sarifLog object").
 
     The same SBOM at the same path under the working directory gives the same
-    log, apart from an error message that has the relative path of the SBOM
-    file as given. The log has no absolute path of the file.
+    log, apart from text of the SBOM parsers: an error message can have the
+    relative path of the file as given, or the address of an object, and an
+    element ID can have the directory of an SPDX 2 RDF/XML file. The log has no
+    other absolute path of the file.
 
     Args:
         checker: The checker with results to report.
@@ -697,15 +783,9 @@ def report_sarif(
     if spec is not None:
         properties["maturityTarget"] = checker.maturity
         properties["ruleOutcomes"] = {k: v.outcome for k, v in outcomes.items()}
-        for rule in spec.emitted_rules():
-            result = outcomes[spec.rule_id(rule)]
-            checked = result.outcome not in ("out-of-scope", "not-checked")
-            driver["rules"].append(_descriptor(spec, rule, checked))
-            if checker.doc:
-                results += _rule_results(checker, spec, rule, result, sbom_file)
-        if spec.taxonomies.category:  # §3.14.8 "taxonomies property"
-            run["taxonomies"] = [_taxonomy(spec)]
-            driver["supportedTaxonomies"] = [_taxonomy_ref(spec)]
+        _add_rules(run, checker, spec, outcomes, sbom_file)
+    else:
+        _add_unlisted_failure(run, checker, sbom_file)
     rule_index = {rule["id"]: i for i, rule in enumerate(driver["rules"])}
     for entry in results:
         entry["ruleIndex"] = rule_index[entry["ruleId"]]

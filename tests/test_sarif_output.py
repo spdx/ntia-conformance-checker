@@ -33,6 +33,7 @@ from ntia_conformance_checker import (
 )
 from ntia_conformance_checker.cli_utils import print_output
 from ntia_conformance_checker.registry import get_spec
+from ntia_conformance_checker.spec import SpecMaturity, SpecTaxonomies
 
 DATA = Path(__file__).parent / "data"
 SPDX2 = "no_elements_missing/SPDXJSONExample-v2.3.spdx.json"
@@ -40,6 +41,7 @@ SPDX3 = "spdx3/no_elements_missing.json"
 NO_SUPPLIER2 = "missing_supplier_name/SPDXJSONExample-v2.3.spdx.json"
 NO_SUPPLIER3 = "spdx3/missing_supplier_name.json"
 NO_SHA512 = "bsi/missing_sha512_hash.json"
+BSI_OK = "bsi/compliant_bsi_spdx3.json"
 UNORDERED = "graph_connectivity/unordered_output/unordered_output_spdx3.json"
 RDF = "missing_supplier_name/SPDXRdfExample-v2.3.spdx.rdf.xml"
 SUPPLIER_RULE = "BOM-NTIA2021-DF-001"
@@ -92,10 +94,16 @@ def test_rules_and_results(standard: str, path: str) -> None:
     rules = {rule["id"]: rule for rule in run["tool"]["driver"]["rules"]}
 
     assert run["properties"]["complianceStandard"] == standard
+    assert run["properties"]["maturityTarget"] == 0
+    assert run["properties"]["sbomName"] == checker.sbom_name
+    assert run["properties"]["componentsEvaluated"] == checker.components_evaluated
     assert run["properties"]["ruleOutcomes"] == {
         rule_id: result.outcome for rule_id, result in outcomes.items()
     }
     (taxonomy,) = run["taxonomies"]
+    assert run["tool"]["driver"]["supportedTaxonomies"] == [
+        {"name": taxonomy["name"], "guid": taxonomy["guid"]}
+    ]
     taxa = {taxon["id"]: taxon["guid"] for taxon in taxonomy["taxa"]}
     assert len(set(taxa.values())) == len(taxa)
     for rule in spec.emitted_rules():
@@ -105,6 +113,10 @@ def test_rules_and_results(standard: str, path: str) -> None:
             "level": spec.severity(rule),
         }
         assert rules[rule_id]["helpUri"] == spec.rule_uri(rule)
+        assert rules[rule_id]["name"] == spec.report_name(rule)
+        assert rules[rule_id]["properties"]["elementId"] == rule.element_id
+        full = rules[rule_id]["fullDescription"]["text"]
+        assert f" This is a {rule.provision} of " in full
         (relationship,) = rules[rule_id]["relationships"]
         assert relationship["kinds"] == ["superset"]
         # §3.52.2: a reference needs a GUID or an index.
@@ -113,9 +125,8 @@ def test_rules_and_results(standard: str, path: str) -> None:
             "guid": taxa[rule.spec_category],
             "toolComponent": {"name": taxonomy["name"], "guid": taxonomy["guid"]},
         }
-        unchecked = "did not check it" in rules[rule_id]["fullDescription"]["text"]
-        assert unchecked == (outcomes[rule_id].outcome in UNCHECKED)
-        assert ("does not cover" in rules[rule_id]["fullDescription"]["text"]) == (
+        assert ("did not check it" in full) == (outcomes[rule_id].outcome in UNCHECKED)
+        assert ("does not cover" in full) == (
             rule.element_id == "dependency_relationship"
         )
 
@@ -184,24 +195,81 @@ def test_other_outcomes(changes: dict[str, Any], kind: str, level: str) -> None:
     assert {(r["kind"], r["level"]) for r in results} == {(kind, level)}
 
 
+@pytest.mark.parametrize("maturity", [0, 1])
+def test_rule_above_the_baseline(maturity: int) -> None:
+    """The run enables a rule that is off by default (§3.20.5, §3.50.1)."""
+    spec = get_spec("ntia")
+    rule = replace(spec.rules[0], maturity=1, check_limitation="Not all.")
+    levels = tuple(SpecMaturity(level=n, id=f"m{n}", title="") for n in (0, 1))
+    spec = replace(spec, rules=(spec.rules[1], rule), maturity_levels=levels)
+    path = str(DATA / NO_SUPPLIER2)
+    run = _run(RuleBasedChecker(path, compliance=spec, maturity=maturity))
+    rules = run["tool"]["driver"]["rules"]
+    index = next(i for i, r in enumerate(rules) if r["id"] == SUPPLIER_RULE)
+    assert rules[index]["defaultConfiguration"]["enabled"] is False
+    assert ("Not all." in rules[index]["fullDescription"]["text"]) == (maturity == 1)
+    assert (
+        run["invocations"][0].get("ruleConfigurationOverrides", [])
+        == [
+            {
+                "descriptor": {"id": SUPPLIER_RULE, "index": index},
+                "configuration": {"enabled": True},
+            }
+        ]
+        * maturity
+    )
+
+
+def test_spec_without_taxonomy_and_sbom_without_components(tmp_path: Path) -> None:
+    """There is no taxonomy to refer to; the note of a finding is its message."""
+    sbom = tmp_path / "sbom.json"
+    data = json.loads((DATA / SPDX2).read_text(encoding="utf-8"))
+    for key in ("packages", "relationships", "documentDescribes"):
+        data.pop(key, None)
+    sbom.write_text(json.dumps(data), encoding="utf-8")
+    spec = replace(get_spec("ntia"), taxonomies=SpecTaxonomies())
+    checker = RuleBasedChecker(str(sbom), compliance=spec)
+    (finding,) = checker.rule_results()[SUPPLIER_RULE].findings
+    run = _run(checker)
+    assert "taxonomies" not in run
+    assert "supportedTaxonomies" not in run["tool"]["driver"]
+    assert not any(r.get("relationships") for r in run["tool"]["driver"]["rules"])
+    texts = [
+        r["message"]["text"] for r in run["results"] if r["ruleId"] == SUPPLIER_RULE
+    ]
+    assert finding.note
+    assert texts == [finding.note]
+
+
 def test_document_problems() -> None:
     """Links to missing elements and floating components are results."""
     checker = _check(UNORDERED, "ntia")
-    results = _run(checker)["results"]
-    for rule_id, count in {
-        "spdx.unknown-pointer": sum(map(len, checker.unknown_pointer_edges.values())),
-        "spdx.floating-component": len(checker.floating_component_ids),
-        "spdx.validation-message": len(checker.validation_messages),
-    }.items():
-        texts = [r["message"]["text"] for r in results if r["ruleId"] == rule_id]
-        assert len(texts) == count
+    all_results = _run(checker)["results"]
+    pointers = checker.unknown_pointer_edges
+    sources = [source for source, targets in pointers.items() for _ in targets]
+    floating = list(checker.floating_component_ids)
+    assert sources and floating
+    for rule_id, level, elements in (
+        ("spdx.unknown-pointer", "error", sources),
+        ("spdx.floating-component", "warning", floating),
+    ):
+        results = [r for r in all_results if r["ruleId"] == rule_id]
+        assert {r["level"] for r in results} == {level}
+        names = [r["locations"][0]["logicalLocations"][0]["name"] for r in results]
+        assert sorted(names) == sorted(elements)
+        texts = [r["message"]["text"] for r in results]
         assert texts == sorted(texts)
 
 
-@pytest.mark.parametrize("path", [NO_SHA512, SPDX2])
-def test_checker_without_rules(path: str) -> None:
-    """BSI reports the verdict and document problems, but no requirement."""
+@pytest.mark.parametrize(
+    ("path", "conformant"), [(NO_SHA512, False), (SPDX3, False), (BSI_OK, True)]
+)
+def test_checker_without_rules(path: str, conformant: bool) -> None:
+    """BSI reports document problems, and one error if the SBOM fails (§3.14.23)."""
     run = _run(_check(path, "bsi"))
+    assert run["properties"]["conformant"] is conformant
+    found = [r for r in run["results"] if r["ruleId"] == "spdx.not-conformant"]
+    assert [r["level"] for r in found] == ([] if conformant else ["error"])
     assert run["properties"]["complianceStandard"] == "bsi"
     assert "ruleOutcomes" not in run["properties"]
     assert "taxonomies" not in run
@@ -221,8 +289,20 @@ def test_unparsable_file(tmp_path: Path, standard: str, sbom_spec: str) -> None:
     levels = {n["level"] for n in invocation["toolExecutionNotifications"]}
     assert levels == {"error"}
     assert not run["results"]
+    assert "could not be read" not in str(invocation)
     outcomes = run["properties"].get("ruleOutcomes", {})
     assert ("missing" in outcomes.values()) == (standard != "bsi")
+
+
+@pytest.mark.parametrize("file", ["", "no\0file.json"])
+def test_no_file(file: str) -> None:
+    """Without a file that can be read, the log says so and has no contents."""
+    checker = SbomChecker(file, compliance="ntia")
+    checker.parsing_errors.clear()
+    run = _run(checker, embed_sbom=True)
+    assert "could not be read" in str(run["invocations"][0])
+    assert ("artifacts" in run) == bool(file)
+    assert "contents" not in run.get("artifacts", [{}])[0]
 
 
 def test_taxon_guids_are_stable() -> None:
@@ -500,12 +580,13 @@ def test_skipped_validation(path: str, standard: str) -> None:
             assert override["descriptor"]["id"] == rule["id"]
 
 
+@pytest.mark.parametrize("standard", ["ntia", "bsi"])
 @pytest.mark.parametrize("data", [b'{"a": "\r\n"}', b"\xff\x00"])
-def test_embedded_sbom(tmp_path: Path, data: bytes) -> None:
+def test_embedded_sbom(tmp_path: Path, data: bytes, standard: str) -> None:
     """The file is embedded on request, as text or, if not UTF-8, as binary."""
     sbom = tmp_path / "sbom.json"
     sbom.write_bytes(data)
-    checker = SbomChecker(str(sbom), compliance="ntia")
+    checker = SbomChecker(str(sbom), compliance=standard)
     assert "contents" not in _run(checker)["artifacts"][0]
     contents = _run(checker, embed_sbom=True)["artifacts"][0]["contents"]
     if data.startswith(b"{"):
@@ -530,6 +611,7 @@ def test_cli(
         assert exc.value.code == (0 if path == SPDX2 else 1)
     log = capsys.readouterr().out
     assert log == out_file.read_text(encoding="utf-8")
+    assert next(iter(json.loads(log))) == "version"  # §3.13.2
     run = json.loads(log)["runs"][0]
     assert ("contents" in run["artifacts"][0]) == (output == "sarif-sbom")
 
