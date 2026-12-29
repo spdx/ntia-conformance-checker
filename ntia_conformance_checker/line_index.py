@@ -13,7 +13,7 @@ from collections import defaultdict
 
 # Where each serialization gives the ID of the element that it describes.
 _JSON_ID = re.compile(r'"(?:SPDXID|spdxId|@id)"\s*:\s*("(?:[^"\\]|\\.)*")')
-_XML_ID = re.compile(r"<SPDXID>\s*([^<]*?)\s*</SPDXID>")
+_XML_ID = re.compile(r"<SPDXID>([^<]*)</SPDXID>")
 _TEXT_ID = re.compile(r"\s*(?:-\s+)?SPDXID:\s*([\"']?)(\S+)\1\s*$")  # Tag-value, YAML
 
 
@@ -27,7 +27,7 @@ def _ids(line: str) -> set[str]:
     Returns:
         set[str]: The IDs, without those of blank nodes.
     """
-    ids = set(_XML_ID.findall(line))
+    ids = {element_id.strip() for element_id in _XML_ID.findall(line)}
     for literal in _JSON_ID.findall(line):
         try:
             ids.add(json.loads(literal))
@@ -54,7 +54,8 @@ def find_element_lines(file: str) -> dict[str, int]:
     """
     lines: defaultdict[str, list[int]] = defaultdict(list)
     try:
-        with open(file, encoding="utf-8-sig", errors="replace") as stream:
+        # Lines end as SARIF 2.1.0 §3.14.26 "newlineSequences property" has it.
+        with open(file, encoding="utf-8-sig", errors="replace", newline="\n") as stream:
             for number, line in enumerate(stream, start=1):
                 ids = _ids(line)
                 for element_id in ids:

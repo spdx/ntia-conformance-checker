@@ -94,7 +94,7 @@ _DOCUMENT_RULES: dict[str, tuple[str, str, str, str]] = {
         "SpdxConformanceMessage",
         "warning",
         "The compliance check has a remark on the SBOM or on the check itself.",
-        "Read the message; it does not decide whether the SBOM conforms.",
+        "Read the message. If the SBOM does not conform, another result says so.",
     ),
     _NOT_CONFORMANT: (
         "SpdxNotConformant",

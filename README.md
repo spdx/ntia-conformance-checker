@@ -243,6 +243,7 @@ repository as code scanning alerts:
 permissions:
   contents: read
   security-events: write
+  actions: read  # only needed in a private repository
 steps:
   - uses: actions/checkout@v7
   - run: pip install ntia-conformance-checker
@@ -254,8 +255,11 @@ steps:
       category: sbom-ntia  # one for each SBOM and standard
 ```
 
-While the SBOM cannot be parsed, GitHub shows only that alert, and the others of
-the SBOM as fixed.
+- While the SBOM cannot be parsed, GitHub shows only that alert, and the others
+  of the SBOM as fixed.
+- In a pull request, GitHub comments only on lines that it changes. If it removes
+  a supplier, for example, the job fails, but there is no comment, as the alert is
+  on the line with the ID of the component.
 
 To analyze an SPDX 3 JSON file, run:
 

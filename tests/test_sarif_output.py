@@ -86,7 +86,10 @@ def _run(checker: BaseChecker, embed_sbom: bool = False) -> dict[str, Any]:
     ]
     assert all(prints) and len(set(prints)) == len(prints)
     assert run["properties"]["conformant"] is checker.compliant
-    if not checker.compliant:
+    if checker.compliant:
+        failures = {"spdx.not-conformant", "spdx.unreadable-sbom"}
+        assert not failures & {result["ruleId"] for result in run["results"]}
+    else:
         assert "error" in {result["level"] for result in run["results"]}
     return run
 
@@ -323,6 +326,31 @@ def test_checker_without_rules(path: str, found: list[tuple[str, str, str]]) -> 
         text = result["message"]["text"]
         assert text.endswith(f" is missing {what}.")
         assert (f"'{name}'" if name else "The SBOM document") in text
+
+
+def test_empty_sbom_without_rules(tmp_path: Path) -> None:
+    """Each requirement for the document is listed."""
+    sbom = tmp_path / "sbom.json"
+    context = "https://spdx.org/rdf/3.0.1/spdx-context.jsonld"
+    data = json.dumps({"@context": context, "@graph": []})
+    sbom.write_text(data, encoding="utf-8")
+    run = _run(SbomChecker(str(sbom), compliance="bsi", sbom_spec="spdx3"))
+    ids = {r["ruleId"] for r in run["results"] if r["ruleId"].startswith("bsi.")}
+    names = ("format", "creator", "timestamp", "uri")
+    assert ids == {"bsi.components", *(f"bsi.sbom_{name}" for name in names)}
+
+
+def test_fingerprint_of_document_problems() -> None:
+    """Problems of one element are told apart by message, whatever their order."""
+    prints = []
+    for texts in (("A.", "B."), ("B.",)):
+        checker = _check(SPDX2, "ntia")
+        checker.validation_messages.extend(
+            ValidationMessage(text, ValidationContext()) for text in texts
+        )
+        (last,) = (r for r in _run(checker)["results"] if r["message"]["text"] == "B.")
+        prints.append(last["partialFingerprints"])
+    assert prints[0] == prints[1]
 
 
 def test_failure_without_another_error() -> None:

@@ -21,6 +21,7 @@ DATA = Path(__file__).parent / "data"
         ("SPDXID: a\r\n- SPDXID: 'b'\r\n  SPDXID: \"c\"\n", {"a": 1, "b": 2, "c": 3}),
         ("\ufeffSPDXID: a", {"a": 1}),
         ("<x>\n <SPDXID> a </SPDXID>", {"a": 2}),
+        ("x\ry\nSPDXID: a", {"a": 2}),  # A lone CR does not end a line.
         # Not certain which element or line is meant.
         ('{"SPDXID": "a", "x": {"SPDXID": "b"}}', {}),
         ("SPDXID: a\nSPDXID: a\nSPDXID: b", {"b": 3}),
@@ -40,6 +41,21 @@ def test_find_element_lines(
     file = tmp_path / "sbom"
     file.write_bytes(text.encode())
     assert find_element_lines(str(file)) == expected
+
+
+def test_not_utf8(tmp_path: Path) -> None:
+    """Other bytes do not hide the lines."""
+    file = tmp_path / "sbom"
+    file.write_bytes(b"\xff\nSPDXID: a")
+    assert find_element_lines(str(file)) == {"a": 2}
+
+
+@pytest.mark.parametrize("start", ["<SPDXID>", '"SPDXID":', "SPDXID:", "- "])
+def test_long_line(tmp_path: Path, start: str) -> None:
+    """Time grows with the length of a line only; else this takes hours."""
+    file = tmp_path / "sbom"
+    file.write_text(start + " " * 100_000 + "x y\n", encoding="utf-8")
+    assert not find_element_lines(str(file))
 
 
 @pytest.mark.parametrize("name", ["none", "no\0file"])
