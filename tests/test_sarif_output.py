@@ -115,6 +115,9 @@ def test_rules_and_results(standard: str, path: str) -> None:
         }
         unchecked = "did not check it" in rules[rule_id]["fullDescription"]["text"]
         assert unchecked == (outcomes[rule_id].outcome in UNCHECKED)
+        assert ("does not cover" in rules[rule_id]["fullDescription"]["text"]) == (
+            rule.element_id == "dependency_relationship"
+        )
 
         kinds = [r["kind"] for r in run["results"] if r["ruleId"] == rule_id]
         expected: dict[str, list[str]] = {

@@ -482,6 +482,8 @@ def _descriptor(spec: Spec, rule: SpecRule, checked: bool) -> dict[str, Any]:
     full = f"{short} This is a {rule.provision} of {spec.title}."
     if not checked:
         full += " The checker lists this rule but did not check it."
+    elif rule.check_limitation:
+        full += f" {rule.check_limitation}"
     properties = {
         "elementId": rule.element_id,
         "elementConceptUris": list(rule.element_concept_uris),

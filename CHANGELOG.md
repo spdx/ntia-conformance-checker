@@ -44,6 +44,9 @@ and this project adheres to [Semantic Versioning][semver].
   problems in the SBOM document; `ntia` and `fsct3` also report their rules and
   the result of each one. The SBOM is located by its path relative to the
   working directory, or by its file name if it is outside
+- `check_limitation` of a rule in a rule file says what its check does not cover;
+  the SARIF description of the rule has it. The dependency relationship rules of
+  `ntia` and `fsct3` have one
 
 ### Changed
 

@@ -287,6 +287,11 @@ class SpecRule:
     wording in code.  Empty falls back to
     ``"{element_description.capitalize()} is missing."``."""
 
+    check_limitation: str = ""
+    """What the check of the rule does not cover of the clause that it cites, in
+    one sentence.  SARIF adds it to the rule's ``fullDescription.text``.  Empty if
+    the check covers the clause."""
+
     # -- Maturity / provision / status ------------------------------------
 
     maturity: int = 0

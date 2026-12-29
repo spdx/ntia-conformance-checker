@@ -207,7 +207,9 @@ sbomcheck sbom.json --output sarif --output-file report.sarif
 
 - The verdict is `conformant` in `runs[0].properties`.
 - `ntia` and `fsct3` list their rules and the result of each one: `fail` for
-  each component that misses an element, `pass`, or `notApplicable`.
+  each component that misses an element, `pass`, or `notApplicable`. The full
+  description of a rule says so if it was not checked, and can name what its
+  check leaves out.
 - `bsi` lists no requirement; use another format to see why an SBOM fails.
 - Every standard reports validation messages, links to missing elements, and
   components that are not connected to the SBOM root.
