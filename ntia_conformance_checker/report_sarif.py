@@ -18,12 +18,12 @@ Results are problems only. Tools that import a log, such as GitHub code scanning
 and GitLab, do not read ``kind``, so they would show a rule that passed as a
 problem. ``run.properties`` has the outcome of every rule.
 
-* A failure to parse the SBOM is a notification: it concerns the operation of
-  the tool, and the run failed (§3.58.1, §3.58.6). Such a run has no results.
-  A checker with rules still gives their outcomes in ``run.properties``: each
-  rule it would check is ``missing``, as nothing was found.
-* Any other problem concerns the SBOM, so it is a result, not a notification
-  (§3.58.1 "General").
+* If the SBOM cannot be parsed, the run failed: each error is a notification
+  (§3.58.6 "level property"). The SBOM also has a problem, so there is one
+  result, and no other (§3.58.1 "General"); without it, GitHub code scanning
+  takes every earlier problem of the SBOM for solved. A checker with rules gives
+  the outcome ``missing`` for each rule that it would check.
+* Any other problem concerns the SBOM only, so it is a result.
 """
 
 from __future__ import annotations
@@ -58,6 +58,7 @@ _PARSING_ERROR = "spdx.parsing-error"
 _VALIDATION_MESSAGE = "spdx.validation-message"
 _CONFORMANCE_MESSAGE = "spdx.conformance-message"
 _NOT_CONFORMANT = "spdx.not-conformant"
+_UNREADABLE = "spdx.unreadable-sbom"
 
 # URI base ids (§3.4.4 "uriBaseId property") and what they stand for: the first
 # for an SBOM file under the working directory, the second for any other.
@@ -100,6 +101,12 @@ _DOCUMENT_RULES: dict[str, tuple[str, str, str, str]] = {
         "error",
         "An SBOM must conform to the compliance standard.",
         "Read the other results and messages for the reason.",
+    ),
+    _UNREADABLE: (
+        "SpdxUnreadableSbom",
+        "error",
+        "An SBOM must be readable, or nothing in it can be checked.",
+        "Correct the file, or choose the SBOM specification that it uses.",
     ),
 }
 
@@ -487,16 +494,18 @@ def _add_failure(
         checker: The checker with results to report.
         sbom_file: How the log refers to the SBOM file.
     """
-    if (
-        not checker.doc
-        or checker.compliant
-        or any(result["level"] == "error" for result in run["results"])
-    ):
+    if checker.compliant or any(r["level"] == "error" for r in run["results"]):
         return
+    rule_id = _NOT_CONFORMANT
     text = f"The SBOM does not conform to '{checker.compliance_standard}'."
+    if not checker.doc:
+        rule_id = _UNREADABLE
+        text = "The SBOM cannot be read, so nothing in it was checked."
+        if checker.parsing_errors:
+            text += f" {sbom_file.hide_absolute(checker.parsing_errors[0])}"
     run["results"].append(
         {
-            "ruleId": _NOT_CONFORMANT,
+            "ruleId": rule_id,
             "kind": "fail",
             "level": "error",
             "message": _message(text),
@@ -704,7 +713,8 @@ def _index_and_fingerprint(run: dict[str, Any]) -> None:
     fingerprint that GitHub code scanning reads (§3.27.17 "partialFingerprints
     property"); GitHub derives it from the line of any other. It is a hash of the
     rule and the element, and for a problem in the document also the message, as
-    an element can have several.
+    an element can have several; but not for an SBOM that cannot be read, which
+    has one result, whatever the error.
 
     Args:
         run: The run, with all rules and results.
@@ -718,7 +728,7 @@ def _index_and_fingerprint(run: dict[str, Any]) -> None:
         if "region" in place.get("physicalLocation", {}):
             continue
         parts = [rule_id, place.get("logicalLocations", [{}])[0].get("name", "")]
-        if rule_id in _DOCUMENT_RULES:
+        if rule_id in _DOCUMENT_RULES and rule_id != _UNREADABLE:
             parts.append(result["message"]["text"])
         text = json.dumps(parts)  # Any text, with lone surrogates escaped.
         digest = hashlib.sha256(text.encode("ascii")).hexdigest()[:16]

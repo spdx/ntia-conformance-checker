@@ -215,9 +215,9 @@ sbomcheck sbom.json --output sarif --output-file report.sarif
 - Every standard reports validation messages, remarks of the compliance check,
   links to missing elements, and components that are not connected to the SBOM
   root.
-- An SBOM that cannot be parsed has no results: `executionSuccessful` is
-  `false`, the errors are in `toolExecutionNotifications`, and every rule that
-  would be checked is `missing` in `ruleOutcomes`. There is no log at all if
+- An SBOM that cannot be parsed has one result: `executionSuccessful` is
+  `false`, all the errors are in `toolExecutionNotifications`, and every rule
+  that would be checked is `missing` in `ruleOutcomes`. There is no log at all if
   the SPDX version of the file cannot be detected or is not supported.
 - `sarif-sbom` also puts the contents of the SBOM file in the log.
 - The SBOM is located by its path relative to the working directory, with the
@@ -253,6 +253,9 @@ steps:
       sarif_file: ntia.sarif
       category: sbom-ntia  # one for each SBOM and standard
 ```
+
+While the SBOM cannot be parsed, GitHub shows only that alert, and the others of
+the SBOM as fixed.
 
 To analyze an SPDX 3 JSON file, run:
 
