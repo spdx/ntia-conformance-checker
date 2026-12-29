@@ -210,7 +210,7 @@ class RuleBasedChecker(BaseChecker):
             dict[str, Any]: The log of :class:`BaseChecker`, plus the rules of
                 the spec, their categories, and their results.
         """
-        return report_sarif(self, self._spec, self._rule_results, embed_sbom)
+        return report_sarif(self, self._spec, self._rule_results, embed_sbom=embed_sbom)
 
     def check_compliance(self) -> bool:
         """

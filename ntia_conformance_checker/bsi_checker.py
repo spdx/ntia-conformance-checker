@@ -17,6 +17,7 @@ from spdx_tools.spdx.validation.validation_message import (
 
 from .adapters.spdx3_adapter import is_blank_license_expression
 from .base_checker import BaseChecker
+from .report_sarif import UnmetRequirement
 from .spdx3_utils import (
     get_dependency_relationships_stated_completeness,
     get_distribution_artifacts_map,
@@ -384,6 +385,27 @@ class BSIChecker(BaseChecker):
                 self._all_referenced_elements_defined(),
             ]
         )
+
+    def _get_unmet_requirements(self) -> list[UnmetRequirement]:
+        """
+        List what the SBOM must have but does not.
+
+        Returns:
+            list[UnmetRequirement]: One for each document-level requirement that
+                is not met, then one for each component that misses an element.
+                Only the format if the SBOM is SPDX 2, as nothing else is checked.
+        """
+        checks = [("sbom_format", "an accepted SBOM format", self.sbom_format)]
+        if self.sbom_spec == "spdx3":
+            checks += [
+                ("sbom_creator", "a creator with an email or URL", self.doc_creator),
+                ("sbom_timestamp", "a timestamp", self.doc_timestamp),
+                ("sbom_uri", "an SBOM URI", self.doc_uri),
+                ("components", "a component to check", self.components_evaluated),
+            ]
+        return [
+            UnmetRequirement(element, what) for element, what, met in checks if not met
+        ] + super()._get_unmet_requirements()
 
     def _report_unsupported_format(self) -> None:
         """

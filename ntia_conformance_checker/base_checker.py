@@ -27,7 +27,7 @@ from .report import (
     report_json,
     report_text,
 )
-from .report_sarif import report_sarif
+from .report_sarif import UnmetRequirement, report_sarif
 from .spdx3_utils import (
     parse_spdx3_file,
     validate_spdx3_data,
@@ -682,10 +682,31 @@ class BaseChecker(ABC):
         Returns:
             dict[str, Any]: The log, with the verdict in
                 ``runs[0].properties``, the problems in the SBOM document that
-                do not depend on the rules of the standard, and one result if
-                the SBOM does not conform.
+                do not depend on the rules of the standard, and the requirements
+                that are not met.
         """
-        return report_sarif(self, embed_sbom=embed_sbom)
+        unmet = self._get_unmet_requirements()
+        return report_sarif(self, unmet=unmet, embed_sbom=embed_sbom)
+
+    def _get_unmet_requirements(self) -> list[UnmetRequirement]:
+        """
+        List what the SBOM must have but does not, for a checker without rules.
+
+        Returns:
+            list[UnmetRequirement]: One for each component that misses an element.
+        """
+        return [
+            UnmetRequirement(
+                element,
+                self._COMPONENTS_WITHOUT_INFO[element][1].removeprefix(
+                    "Components missing "
+                ),
+                component_id,
+                name,
+            )
+            for element, components in self.all_components_without_info
+            for name, component_id in components
+        ]
 
     def _evaluate_graph_connectivity(self) -> None:
         """

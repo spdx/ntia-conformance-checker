@@ -205,13 +205,13 @@ To generate a [SARIF 2.1.0][sarif] log, run:
 sbomcheck sbom.json --output sarif --output-file report.sarif
 ```
 
-- The verdict is `conformant` in `runs[0].properties`.
-- `ntia` and `fsct3` list their rules and the result of each one: `fail` for
-  each component, or the document, that misses an element, `pass`, or
-  `notApplicable`. The full description of a rule says so if it was not checked,
-  and can name what its check leaves out.
-- `bsi` has one result if the SBOM fails, but it does not list the requirements
-  that are not met; use another format to see them.
+- The results are problems only: each component, or the document, that misses a
+  required or recommended element. `runs[0].properties` has the verdict,
+  `conformant`, and, for `ntia` and `fsct3`, the outcome of every rule,
+  `ruleOutcomes`.
+- `ntia` and `fsct3` describe all their rules. The full description of a rule
+  says so if it was not checked, and can name what its check leaves out. `bsi`
+  describes only the requirements that are not met.
 - Every standard reports validation messages, remarks of the compliance check,
   links to missing elements, and components that are not connected to the SBOM
   root.
@@ -225,13 +225,34 @@ sbomcheck sbom.json --output sarif --output-file report.sarif
   other tools can match the path to the file. An SBOM outside the working
   directory is located by its file name only, with the base id `SBOMDIR`, and a
   warning is logged.
-- Results have no line numbers yet, so uploading the log to GitHub code scanning
-  is not supported yet.
+- A result has the line that defines its element. It has none, but a fingerprint
+  to track it by, if it concerns the whole document or if the line is not
+  certain, as in JSON without line breaks and SPDX 2 RDF/XML.
 - Element IDs are shown as the SBOM parser gives them. For an SPDX 2 RDF/XML
   file that uses relative references without `xml:base`, they can include a
   local path.
 - Text from the SBOM is shown as plain text. If it has link syntax, such as
   `[text](address)`, it is escaped and a warning is logged.
+
+In a CI job, use the exit code to decide whether to fail, not the number of
+results. It is 1 if the SBOM is not conformant or cannot be parsed; the log is
+written first. To show the problems of an SBOM that is committed to a GitHub
+repository as code scanning alerts:
+
+```yaml
+permissions:
+  contents: read
+  security-events: write
+steps:
+  - uses: actions/checkout@v7
+  - run: pip install ntia-conformance-checker
+  - run: sbomcheck sbom.json --comply ntia --output sarif --output-file ntia.sarif
+  - uses: github/codeql-action/upload-sarif@v4
+    if: ${{ !cancelled() && hashFiles('ntia.sarif') != '' }}
+    with:
+      sarif_file: ntia.sarif
+      category: sbom-ntia  # one for each SBOM and standard
+```
 
 To analyze an SPDX 3 JSON file, run:
 

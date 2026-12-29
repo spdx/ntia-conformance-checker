@@ -76,10 +76,18 @@ def _run(checker: BaseChecker, embed_sbom: bool = False) -> dict[str, Any]:
     rules = run["tool"]["driver"]["rules"]
     for result in run["results"]:
         assert rules[result["ruleIndex"]]["id"] == result["ruleId"]
-        # §3.27.9: a level other than "none" needs the kind "fail", and
-        # §3.27.10: any other kind has the level "none".
-        assert (result["kind"] == "fail") == (result["level"] != "none")
+        # Tools that do not read "kind" show every result as a problem.
+        assert result["kind"] == "fail"
+        assert result["level"] in ("error", "warning", "note")
+    prints = [
+        result.get("partialFingerprints", {}).get("primaryLocationLineHash")
+        for result in run["results"]
+        if "region" not in str(result["locations"])
+    ]
+    assert all(prints) and len(set(prints)) == len(prints)
     assert run["properties"]["conformant"] is checker.compliant
+    if run["invocations"][0]["executionSuccessful"] and not checker.compliant:
+        assert "error" in {result["level"] for result in run["results"]}
     return run
 
 
@@ -132,7 +140,7 @@ def test_rules_and_results(standard: str, path: str) -> None:
 
         kinds = [r["kind"] for r in run["results"] if r["ruleId"] == rule_id]
         expected: dict[str, list[str]] = {
-            "present": ["pass"],
+            "present": [],
             "missing": ["fail"] * len(outcomes[rule_id].findings),
             "out-of-scope": [],
             "not-checked": [],
@@ -180,15 +188,15 @@ def test_fail_result(
 
 
 @pytest.mark.parametrize(
-    ("changes", "kind", "level"),
+    ("changes", "levels"),
     [
-        ({"provision": "recommendation"}, "fail", "warning"),
-        ({"provision": "permission"}, "informational", "none"),
-        ({"sbom_specs": ("spdx3",)}, "notApplicable", "none"),
+        ({"provision": "recommendation"}, {"warning"}),
+        ({"provision": "permission"}, set()),
+        ({"sbom_specs": ("spdx3",)}, set()),
     ],
 )
-def test_other_outcomes(changes: dict[str, Any], kind: str, level: str) -> None:
-    """Kind and level follow the provision and the outcome."""
+def test_other_outcomes(changes: dict[str, Any], levels: set[str]) -> None:
+    """Only a missing requirement or recommendation is a problem."""
     spec = get_spec("ntia")
     rule = spec.rules[0]
     if "provision" in changes:
@@ -197,7 +205,7 @@ def test_other_outcomes(changes: dict[str, Any], kind: str, level: str) -> None:
     spec = replace(spec, rules=(rule,), **changes)
     run = _run(RuleBasedChecker(str(DATA / NO_SUPPLIER2), compliance=spec))
     results = [r for r in run["results"] if r["ruleId"] == SUPPLIER_RULE]
-    assert {(r["kind"], r["level"]) for r in results} == {(kind, level)}
+    assert {r["level"] for r in results} == levels
 
 
 @pytest.mark.parametrize("maturity", [0, 1])
@@ -285,19 +293,75 @@ def test_validation_message(ids: tuple[str | None, str | None]) -> None:
 
 
 @pytest.mark.parametrize(
-    ("path", "conformant"), [(NO_SHA512, False), (SPDX3, False), (BSI_OK, True)]
+    ("path", "found"),
+    [
+        (BSI_OK, []),
+        (NO_SHA512, [("bsi.sha512_hash", "example-component", "SHA-512 hash")]),
+        (
+            "bsi/missing_sbom_uri.json",  # It has no component either.
+            [
+                ("bsi.sbom_uri", "", "an SBOM URI"),
+                ("bsi.components", "", "a component to check"),
+            ],
+        ),
+        (SPDX2, [("bsi.sbom_format", "", "an accepted SBOM format")]),
+    ],
 )
-def test_checker_without_rules(path: str, conformant: bool) -> None:
-    """BSI reports document problems, and one error if the SBOM fails (§3.14.23)."""
+def test_checker_without_rules(path: str, found: list[tuple[str, str, str]]) -> None:
+    """BSI reports each requirement that is not met, and has a rule for each."""
     run = _run(_check(path, "bsi"))
-    assert run["properties"]["conformant"] is conformant
-    found = [r for r in run["results"] if r["ruleId"] == "spdx.not-conformant"]
-    assert [r["level"] for r in found] == ([] if conformant else ["error"])
-    assert run["properties"]["complianceStandard"] == "bsi"
+    assert run["properties"]["conformant"] is not found
     assert "ruleOutcomes" not in run["properties"]
     assert "taxonomies" not in run
-    ids = {rule["id"] for rule in run["tool"]["driver"]["rules"]}
-    assert all(rule_id.startswith("spdx.") for rule_id in ids)
+    ids = [rule["id"] for rule in run["tool"]["driver"]["rules"]]
+    assert [i for i in ids if i.startswith("bsi.")] == [
+        rule_id for rule_id, *_ in found
+    ]
+    results = [r for r in run["results"] if r["ruleId"].startswith("bsi.")]
+    assert len(results) == len(found)
+    for result, (_, name, what) in zip(results, found, strict=True):
+        text = result["message"]["text"]
+        assert text.endswith(f" is missing {what}.")
+        assert (f"'{name}'" if name else "The SBOM document") in text
+
+
+def test_failure_without_another_error() -> None:
+    """An SBOM that fails has an error, whatever the reason."""
+    spec = replace(get_spec("ntia"), sbom_specs=("spdx3",))
+    run = _run(RuleBasedChecker(str(DATA / SPDX2), compliance=spec))
+    errors = [r["ruleId"] for r in run["results"] if r["level"] == "error"]
+    assert errors == ["spdx.not-conformant"]
+
+
+@pytest.mark.parametrize("minified", [False, True])
+def test_line_and_fingerprint(tmp_path: Path, minified: bool) -> None:
+    """A result has the line of its element, or a fingerprint of rule and element."""
+    data = json.loads((DATA / NO_SUPPLIER2).read_text(encoding="utf-8"))
+    logs = []
+    for change in (False, True):
+        if change:  # Solve the first problem; move the others.
+            data["packages"][0]["supplier"] = "Organization: X"
+            data = {"comment": "x", **data}
+        sbom = tmp_path / "sbom.json"
+        text = json.dumps(data, indent=None if minified else 2)
+        sbom.write_text(text, encoding="utf-8")
+        results = _run(SbomChecker(str(sbom), compliance="ntia"))["results"]
+        found = {}
+        for result in results:
+            (place,) = result["locations"]
+            (logical,) = place["logicalLocations"]
+            region = place["physicalLocation"].get("region")
+            assert (region is None) == minified
+            if region:
+                assert "partialFingerprints" not in result
+                line = text.splitlines()[region["startLine"] - 1]
+                assert json.dumps(logical["name"]) in line
+            found[logical["name"]] = result.get("partialFingerprints")
+        logs.append(found)
+    solved = data["packages"][0]["SPDXID"]
+    assert solved in logs[0]
+    del logs[0][solved]
+    assert logs[0] and logs[1] == logs[0]
 
 
 @pytest.mark.parametrize("standard", ["ntia", "fsct3", "bsi"])
@@ -565,8 +629,8 @@ def test_no_working_directory(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
 @pytest.mark.parametrize(
     ("path", "standard", "text", "level"),
     [
-        (SPDX2, "bsi", "", "error"),
-        (NO_SUPPLIER2, "ntia", "Remark.", "error"),
+        (SPDX2, "bsi", "", "warning"),
+        (NO_SUPPLIER2, "ntia", "Remark.", "warning"),
         (NO_SUPPLIER2, "ntia", "Advisory: remark.", "note"),
         (SPDX2, "ntia", "Remark.", "warning"),
         (SPDX2, "ntia", "Advisory: remark.", "note"),
@@ -575,7 +639,7 @@ def test_no_working_directory(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
 def test_conformance_message_level(
     path: str, standard: str, text: str, level: str
 ) -> None:
-    """The level tells advisories from possible reasons to fail (§3.27.10)."""
+    """The level depends on the message, not on the verdict (§3.27.10)."""
     checker = _check(path, standard)
     if text:
         message = ValidationMessage(text, ValidationContext())

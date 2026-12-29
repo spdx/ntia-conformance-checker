@@ -40,10 +40,11 @@ and this project adheres to [Semantic Versioning][semver].
   e.g. `[spdx3]`; on others the rules that it checks are `not-applicable`, the
   SBOM is not conformant, and the report says why ([#535])
 - SARIF 2.1.0 report: `--output sarif`, or `sarif-sbom` to embed the SBOM file,
-  and `BaseChecker.output_sarif()`. Every standard reports the verdict and the
-  problems in the SBOM document; `ntia` and `fsct3` also report their rules and
-  the result of each one. The SBOM is located by its path relative to the
-  working directory, or by its file name if it is outside
+  and `BaseChecker.output_sarif()`, for tools such as GitHub code scanning. Each
+  result is a problem, with the line of the SBOM element if known, or else a
+  fingerprint. `ntia` and `fsct3` also give their rules and the outcome of each
+  one. The SBOM is located by its path relative to the working directory, or by
+  its file name if it is outside
 - `check_limitation` of a rule in a rule file says what its check does not cover;
   the SARIF description of the rule has it. The dependency relationship rules of
   `ntia` and `fsct3` have one

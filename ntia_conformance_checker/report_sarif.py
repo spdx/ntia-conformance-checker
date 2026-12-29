@@ -11,8 +11,12 @@ https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/sarif-v2.1.0-errata01
 
 Every checker reports the tool, the SBOM file, problems in the SBOM document,
 and the verdict. A checker that evaluates a :class:`~.spec.Spec` also reports
-its rules, their categories, and the result of each rule. Any other checker
-reports one result for all the requirements that are not met.
+its rules and their categories. Any other checker gives the requirements that
+are not met.
+
+Results are problems only. Tools that import a log, such as GitHub code scanning
+and GitLab, do not read ``kind``, so they would show a rule that passed as a
+problem. ``run.properties`` has the outcome of every rule.
 
 * A failure to parse the SBOM is a notification: it concerns the operation of
   the tool, and the run failed (§3.58.1, §3.58.6). Such a run has no results.
@@ -25,16 +29,21 @@ reports one result for all the requirements that are not met.
 from __future__ import annotations
 
 import base64
+import hashlib
+import json
 import logging
 import os
 import re
 import uuid
+from collections import Counter
 from importlib.metadata import PackageNotFoundError, version
 from typing import TYPE_CHECKING, Any, NamedTuple
 from urllib.parse import quote
 
+from .line_index import find_element_lines
+
 if TYPE_CHECKING:
-    from collections.abc import Iterator, Mapping
+    from collections.abc import Iterable, Iterator, Mapping
 
     from .base_checker import BaseChecker
     from .model import RuleResult
@@ -59,30 +68,57 @@ _BASE_DESCRIPTIONS = {
     _SBOM_DIR: "The directory of the SBOM file.",
 }
 
-# Problems in the SBOM document that any checker can report, whatever the
-# compliance standard: rule id -> (name, level, description).
-_DOCUMENT_RULES: dict[str, tuple[str, str, str]] = {
+# Problems that any checker can report, whatever the compliance standard:
+# rule id -> (name, level, description, help).
+_DOCUMENT_RULES: dict[str, tuple[str, str, str, str]] = {
     _VALIDATION_MESSAGE: (
         "SpdxValidationMessage",
         "error",
         "An SBOM must be valid under its SPDX specification.",
+        "Correct the element that the message names, or the tool that made it.",
     ),
     "spdx.unknown-pointer": (
         "SpdxUnknownPointer",
         "error",
         "An SBOM must define every element that its elements link to.",
+        "Add the missing element to the SBOM, or remove the link to it.",
     ),
     "spdx.floating-component": (
         "SpdxFloatingComponent",
         "warning",
         "A component that is not connected to the SBOM root is not checked.",
+        "Add a relationship that connects the component to the SBOM root.",
     ),
     _CONFORMANCE_MESSAGE: (
         "SpdxConformanceMessage",
         "warning",
         "The compliance check has a remark on the SBOM or on the check itself.",
+        "Read the message; it does not decide whether the SBOM conforms.",
+    ),
+    _NOT_CONFORMANT: (
+        "SpdxNotConformant",
+        "error",
+        "An SBOM must conform to the compliance standard.",
+        "Read the other results and messages for the reason.",
     ),
 }
+
+
+class UnmetRequirement(NamedTuple):
+    """
+    A requirement that an SBOM does not meet, from a checker without rules.
+
+    Attributes:
+        element: Identifies what is required, such as ``sha512_hash``.
+        what: The same as a noun phrase, for messages.
+        component_id: SPDX ID of the component; empty for the document.
+        component_name: Name of the component, if known.
+    """
+
+    element: str
+    what: str
+    component_id: str = ""
+    component_name: str = ""
 
 
 def _message(text: str) -> dict[str, str]:
@@ -135,11 +171,13 @@ class _SbomFile(NamedTuple):
         path: The path to show, with ``/`` separators; empty if no file.
         base_id: The URI base id that the path is relative to.
         absolute: Matches an absolute path of the file in a text.
+        lines: Element ID to the line that defines it, where that is certain.
     """
 
     path: str
     base_id: str
     absolute: re.Pattern[str]
+    lines: Mapping[str, int]
 
     @property
     def location(self) -> dict[str, Any]:
@@ -232,14 +270,16 @@ def _sbom_file(file: str) -> _SbomFile:
     # Not a part of a longer path or address.
     names = "|".join(map(re.escape, sorted(paths, key=lambda p: (-len(p), p))))
     pattern = re.compile(rf"(?<![\w./\\-])(?:{names})(?![\w/\\-])")
+    lines = find_element_lines(file) if file else {}
     path = _path_from_working_directory(file) if file else ""
     if path is not None:
-        return _SbomFile(path.replace(os.sep, "/"), _SOURCE_ROOT, pattern)
+        return _SbomFile(path.replace(os.sep, "/"), _SOURCE_ROOT, pattern, lines)
     logging.warning(
         "The SBOM is outside the working directory, so the SARIF log locates it "
         "by file name only."
     )
-    return _SbomFile(os.path.basename(os.path.normpath(file)), _SBOM_DIR, pattern)
+    name = os.path.basename(os.path.normpath(file))
+    return _SbomFile(name, _SBOM_DIR, pattern, lines)
 
 
 def _artifact(
@@ -292,13 +332,18 @@ def _locations(
         list[dict[str, Any]]: One location, or none if there is no file and no
             element. The element is identified by its SPDX ID, as the fully
             qualified name of a top-level logical location equals its name
-            (§3.33.5); its own name is in the property bag.
+            (§3.33.5); its own name is in the property bag. The line that defines
+            it is the region (§3.29.4), if known; without a region, the location
+            is the whole file.
     """
     location: dict[str, Any] = {}
     if sbom_file.path:
         location["physicalLocation"] = {
             "artifactLocation": {**sbom_file.location, "index": 0}
         }
+        if element_id in sbom_file.lines:
+            region = {"startLine": sbom_file.lines[element_id]}
+            location["physicalLocation"]["region"] = region
     if element_id or name:
         logical: dict[str, Any] = {"name": element_id or name, "kind": kind}
         if name:
@@ -340,28 +385,22 @@ def _document_problems(checker: BaseChecker) -> Iterator[tuple[str, str, str, st
         yield "spdx.floating-component", text, component_id, "package"
 
 
-def _document_level(checker: BaseChecker, rule_id: str, text: str) -> str:
+def _document_level(rule_id: str, text: str) -> str:
     """
     Get the severity of a problem in the SBOM document (§3.27.10 "level property").
 
-    A conformance message is a ``note``, "a minor problem or an opportunity to
-    improve", if it is an advisory, as that never affects the verdict. Any
-    other one is an ``error``, "a serious problem", if the SBOM is not
-    conformant, as it may be the reason, and otherwise a ``warning``.
+    It depends on the problem only, not on the verdict, so that it does not
+    change when another problem is solved.
 
     Args:
-        checker: The checker of a parsed SBOM.
         rule_id: A key of ``_DOCUMENT_RULES``.
         text: The text of the problem.
 
     Returns:
-        str: The level; that of the rule if it is not a conformance message.
+        str: The level of the rule, or ``note`` for an advisory.
     """
-    if rule_id == _CONFORMANCE_MESSAGE:
-        if text.startswith("Advisory:"):
-            return "note"
-        if not checker.compliant:
-            return "error"
+    if rule_id == _CONFORMANCE_MESSAGE and text.startswith("Advisory:"):
+        return "note"
     return _DOCUMENT_RULES[rule_id][1]
 
 
@@ -383,7 +422,7 @@ def _document_results(
         {
             "ruleId": rule_id,
             "kind": "fail",
-            "level": _document_level(checker, rule_id, text),
+            "level": _document_level(rule_id, text),
             "message": _message(sbom_file.hide_absolute(text)),
             "locations": _locations(sbom_file, element_id, kind),
         }
@@ -391,34 +430,70 @@ def _document_results(
     ]
 
 
-def _add_unlisted_failure(
+def _add_unmet_requirements(
+    run: dict[str, Any],
+    standard: str,
+    unmet: Iterable[UnmetRequirement],
+    sbom_file: _SbomFile,
+) -> None:
+    """
+    Add to a run what a checker without rules found missing.
+
+    Args:
+        run: The run to add to. Each element that is missing somewhere gets a
+            rule, as there is no list of all the requirements.
+        standard: The id of the compliance standard.
+        unmet: The requirements that are not met.
+        sbom_file: How the log refers to the SBOM file.
+    """
+    rules = {}
+    for item in unmet:
+        rule_id = f"{standard}.{item.element}"
+        text = f"'{standard}' requires {item.what}."
+        message = _missing_text(item.what, item.component_id, item.component_name)
+        rules[rule_id] = {
+            "id": rule_id,
+            "name": "".join(map(str.capitalize, re.split(r"[._]", rule_id))),
+            "shortDescription": _message(text),
+            "fullDescription": _message(text),
+            "help": _message(f"Add {item.what} to the SBOM."),
+            "defaultConfiguration": {"level": "error"},
+        }
+        run["results"].append(
+            {
+                "ruleId": rule_id,
+                "kind": "fail",
+                "level": "error",
+                "message": _message(sbom_file.hide_absolute(message)),
+                "locations": _locations(
+                    sbom_file, item.component_id, "package", item.component_name
+                ),
+            }
+        )
+    run["tool"]["driver"]["rules"] += rules.values()
+
+
+def _add_failure(
     run: dict[str, Any], checker: BaseChecker, sbom_file: _SbomFile
 ) -> None:
     """
-    Add to a run that the SBOM does not conform, for a checker without rules.
+    Add an error to a run that has none although the SBOM does not conform.
 
-    Without this result, the log of an SBOM that fails could say that nothing
-    was found (§3.14.23 "results property").
+    Without it, a tool that reads only the results would take the SBOM for a
+    conformant one.
 
     Args:
-        run: The run to add to. It gets the rule, and one result if the SBOM was
-            parsed and is not conformant.
-        checker: The checker, which has no spec to take rules from.
+        run: The run, with all other results.
+        checker: The checker with results to report.
         sbom_file: How the log refers to the SBOM file.
     """
-    run["tool"]["driver"]["rules"].append(
-        {
-            "id": _NOT_CONFORMANT,
-            "name": "SpdxNotConformant",
-            "shortDescription": _message("An SBOM must conform to the standard."),
-            "defaultConfiguration": {"level": "error"},
-        }
-    )
-    if not checker.doc or checker.compliant:
+    if (
+        not checker.doc
+        or checker.compliant
+        or any(result["level"] == "error" for result in run["results"])
+    ):
         return
-    text = f"The SBOM does not conform to '{checker.compliance_standard}'. "
-    text += "The SARIF log does not list the requirements that are not met; use "
-    text += "another report format to see them."
+    text = f"The SBOM does not conform to '{checker.compliance_standard}'."
     run["results"].append(
         {
             "ruleId": _NOT_CONFORMANT,
@@ -527,6 +602,7 @@ def _descriptor(spec: Spec, rule: SpecRule, checked: bool) -> dict[str, Any]:
     elif rule.check_limitation:
         full += f" {rule.check_limitation}"
     properties = {
+        "tags": ["sbom", spec.id],  # §3.8.2 "Tags"
         "elementId": rule.element_id,
         "elementConceptUris": list(rule.element_concept_uris),
         "specClauseNumber": rule.spec_clause_number,
@@ -537,6 +613,11 @@ def _descriptor(spec: Spec, rule: SpecRule, checked: bool) -> dict[str, Any]:
         "status": rule.status,
     }
     uri = spec.rule_uri(rule)
+    help_text = _message(f"See {source}.")
+    if uri:  # §3.12.4 "markdown property"
+        link_text = re.sub(r"([\\\[\]*_`<])", r"\\\1", source)
+        link_text = link_text.replace("{", "{{").replace("}", "}}")
+        help_text["markdown"] = f"See [{link_text}](<{uri}>)."
     enabled = checked and rule.maturity == 0
     relationships = []
     if spec.taxonomies.category:  # §3.53.3 "kinds property"
@@ -548,7 +629,7 @@ def _descriptor(spec: Spec, rule: SpecRule, checked: bool) -> dict[str, Any]:
         "name": spec.report_name(rule),
         "shortDescription": _message(short),
         "fullDescription": _message(full),
-        "help": _message(f"See {source}."),
+        "help": help_text,
         **({"helpUri": uri} if uri else {}),
         "defaultConfiguration": {"enabled": enabled, "level": spec.severity(rule)},
         "relationships": relationships,
@@ -559,60 +640,92 @@ def _descriptor(spec: Spec, rule: SpecRule, checked: bool) -> dict[str, Any]:
 # ---- Results of rules -----------------------------------------------------
 
 
-def _rule_results(
-    checker: BaseChecker,
-    spec: Spec,
-    rule: SpecRule,
-    result: RuleResult,
-    sbom_file: _SbomFile,
-) -> list[dict[str, Any]]:
+def _missing_text(what: str, component_id: str = "", name: str = "") -> str:
     """
-    Report the result of a rule (§3.27 "result object").
-
-    ``kind`` is ``fail`` and ``level`` the severity of the rule if something is
-    missing. Any other ``kind`` has the level ``none`` (§3.27.9, §3.27.10). An
-    absent permission is not a problem, so its kind is ``informational``.
+    Say that something is missing.
 
     Args:
-        checker: The checker of a parsed SBOM.
+        what: What is missing.
+        component_id: SPDX ID of the component; empty if none.
+        name: Name of the component, if known.
+
+    Returns:
+        str: The sentence, with the ID, as components can have the same name.
+    """
+    if not component_id and not name:
+        return f"The SBOM document is missing {what}."
+    known = f"'{name}' ({component_id})" if name and component_id else ""
+    return f"Component {known or repr(name or component_id)} is missing {what}."
+
+
+def _rule_results(
+    spec: Spec, rule: SpecRule, result: RuleResult, sbom_file: _SbomFile
+) -> list[dict[str, Any]]:
+    """
+    Report what is missing under a rule (§3.27 "result object").
+
+    Args:
         spec: The standard.
         rule: A rule of the standard.
         result: The result of the rule.
         sbom_file: How the log refers to the SBOM file.
 
     Returns:
-        list[dict[str, Any]]: One result per finding if ``missing``, one if
-            ``present`` or ``not-applicable``, none if ``out-of-scope`` or
-            ``not-checked``.
+        list[dict[str, Any]]: One result per finding, with the severity of the
+            rule. None if nothing is missing, or if the rule is a permission,
+            as its absence is not a problem.
     """
-    what = rule.element_description or rule.slug
-    entries: list[tuple[str, str, list[dict[str, Any]]]] = []
-    level = "none"
-    if result.outcome == "missing":
-        level = spec.severity(rule)
-        kind = "informational" if level == "none" else "fail"
-        for finding in result.findings:
-            element, name = finding.component_id, finding.component_name
-            text = f"Component '{name or element}' is missing {what}."
-            if finding.is_document_level:
-                element, text = "", f"The SBOM document is missing {what}."
-            place = _locations(sbom_file, element, "package", name)
-            entries.append((kind, finding.note or text, place))
-    elif result.outcome == "present":
-        entries.append(("pass", f"No missing {what} found.", _locations(sbom_file)))
-    elif result.outcome == "not-applicable":
-        text = f"Not checked: {spec.title} does not cover {checker.sbom_spec} SBOMs."
-        entries.append(("notApplicable", text, _locations(sbom_file)))
-    return [
-        {
-            "ruleId": result.rule_id,
-            "kind": kind,
-            "level": level,
-            "message": _message(sbom_file.hide_absolute(text)),
-            "locations": place,
+    level = spec.severity(rule)
+    if result.outcome != "missing" or level == "none":
+        return []
+    results = []
+    for finding in result.findings:
+        element, name = finding.component_id, finding.component_name
+        if finding.is_document_level:
+            element = ""
+        text = _missing_text(rule.element_description or rule.slug, element, name)
+        results.append(
+            {
+                "ruleId": result.rule_id,
+                "kind": "fail",
+                "level": level,
+                "message": _message(sbom_file.hide_absolute(finding.note or text)),
+                "locations": _locations(sbom_file, element, "package", name),
+            }
+        )
+    return results
+
+
+def _index_and_fingerprint(run: dict[str, Any]) -> None:
+    """
+    Complete the results of a run, so that tools can group and track them.
+
+    Each gets the index of its rule. One without a line also gets the partial
+    fingerprint that GitHub code scanning reads (§3.27.17 "partialFingerprints
+    property"); GitHub derives it from the line of any other. It is a hash of the
+    rule and the element, and for a problem in the document also the message, as
+    an element can have several.
+
+    Args:
+        run: The run, with all rules and results.
+    """
+    index = {rule["id"]: i for i, rule in enumerate(run["tool"]["driver"]["rules"])}
+    seen: Counter[str] = Counter()
+    for result in run["results"]:
+        rule_id = result["ruleId"]
+        result["ruleIndex"] = index[rule_id]
+        place = (result["locations"] or [{}])[0]
+        if "region" in place.get("physicalLocation", {}):
+            continue
+        parts = [rule_id, place.get("logicalLocations", [{}])[0].get("name", "")]
+        if rule_id in _DOCUMENT_RULES:
+            parts.append(result["message"]["text"])
+        text = json.dumps(parts)  # Any text, with lone surrogates escaped.
+        digest = hashlib.sha256(text.encode("ascii")).hexdigest()[:16]
+        seen[digest] += 1
+        result["partialFingerprints"] = {
+            "primaryLocationLineHash": f"{digest}:{seen[digest]}"
         }
-        for kind, text, place in entries
-    ]
 
 
 # ---- Log ------------------------------------------------------------------
@@ -644,9 +757,12 @@ def _driver() -> dict[str, Any]:
                 "id": rule_id,
                 "name": name,
                 "shortDescription": _message(text),
+                "fullDescription": _message(text),
+                "help": _message(help_text),
                 "defaultConfiguration": {"level": level},
+                "properties": {"tags": ["sbom"]},
             }
-            for rule_id, (name, level, text) in _DOCUMENT_RULES.items()
+            for rule_id, (name, level, text, help_text) in _DOCUMENT_RULES.items()
         ],
     }
 
@@ -724,7 +840,7 @@ def _add_rules(
             )
         driver["rules"].append(_descriptor(spec, rule, checked))
         if checker.doc:
-            run["results"] += _rule_results(checker, spec, rule, result, sbom_file)
+            run["results"] += _rule_results(spec, rule, result, sbom_file)
     if overrides:
         invocation = run["invocations"][0]
         invocation.setdefault("ruleConfigurationOverrides", []).extend(overrides)
@@ -737,6 +853,7 @@ def report_sarif(
     checker: BaseChecker,
     spec: Spec | None = None,
     rule_results: Mapping[str, RuleResult] | None = None,
+    unmet: Iterable[UnmetRequirement] = (),
     embed_sbom: bool = False,
 ) -> dict[str, Any]:
     """
@@ -752,6 +869,7 @@ def report_sarif(
         checker: The checker with results to report.
         spec: The standard that the checker evaluates, if it is rule-based.
         rule_results: Rule id to its result, for every rule of ``spec``.
+        unmet: What is missing, if there is no ``spec``.
         embed_sbom: Whether to include the contents of the SBOM file
             (§3.24.8 "contents property").
 
@@ -785,10 +903,9 @@ def report_sarif(
         properties["maturityTarget"] = checker.maturity
         properties["ruleOutcomes"] = {k: v.outcome for k, v in outcomes.items()}
         _add_rules(run, checker, spec, outcomes, sbom_file)
-    else:
-        _add_unlisted_failure(run, checker, sbom_file)
-    rule_index = {rule["id"]: i for i, rule in enumerate(driver["rules"])}
-    for entry in results:
-        entry["ruleIndex"] = rule_index[entry["ruleId"]]
+    elif checker.doc:
+        _add_unmet_requirements(run, checker.compliance_standard, unmet, sbom_file)
+    _add_failure(run, checker, sbom_file)
+    _index_and_fingerprint(run)
     _warn_of_link_syntax(run)
     return {"version": _SARIF_VERSION, "$schema": _SARIF_SCHEMA, "runs": [run]}
