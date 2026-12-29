@@ -284,8 +284,8 @@ def test_validation_message(ids: tuple[str | None, str | None]) -> None:
     """A validation message is an error, located at its element or the parent."""
     checker = _check(SPDX2, "ntia")
     context = ValidationContext(spdx_id=ids[0], parent_id=ids[1])
-    checker.validation_messages.append(ValidationMessage("Wrong.", context))
-    text = "Wrong." + next((f" ({i})" for i in ids if i), "")
+    checker.validation_messages.append(ValidationMessage("Wrong a-b.", context))
+    text = "Wrong a-b." + next((f" ({i})" for i in ids if i), "")
     (result,) = (r for r in _run(checker)["results"] if r["message"]["text"] == text)
     assert result["ruleId"] == "spdx.validation-message"
     assert result["level"] == "error"
@@ -305,7 +305,7 @@ def test_validation_message(ids: tuple[str | None, str | None]) -> None:
                 ("bsi.components", "", "a component to check"),
             ],
         ),
-        (SPDX2, [("bsi.sbom_format", "", "SPDX version 3.0.1 or higher")]),
+        (SPDX2, [("bsi.sbom_format", "", "a format of SPDX version 3.0.1 or higher")]),
     ],
 )
 def test_checker_without_rules(path: str, found: list[tuple[str, str, str]]) -> None:

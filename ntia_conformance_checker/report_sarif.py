@@ -385,7 +385,9 @@ def _document_problems(checker: BaseChecker) -> Iterator[tuple[str, str, str, st
             if text.startswith(MATURITY_ADVISORY):  # See _invocation().
                 continue
             element_id = message.context.spdx_id or message.context.parent_id or ""
-            if element_id not in text:  # Not every tool shows the location.
+            # Not every tool shows the location. An ID can start another one.
+            whole = rf"(?<![\w.-]){re.escape(element_id)}(?![\w.-])"
+            if element_id and not re.search(whole, text):
                 text += f" ({element_id})"
             yield rule_id, text, element_id, "element"
     for source, targets in checker.unknown_pointer_edges.items():
