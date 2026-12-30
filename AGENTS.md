@@ -131,7 +131,7 @@ Minimum elements (normative; the id is the `--comply` value):
   `refs/2021-ntia-sbom-minimum-elements.pdf`. Cite section IV, group and
   element, e.g. "IV. Minimum Elements > Data Fields > Supplier Name". SPDX
   mapping: [SPDX 2.3.1 Annex L.1.2].
-- `fsct3-min`: [Framing Software Component Transparency, 3rd ed.][FSCT 3]
+- `fsct3`: [Framing Software Component Transparency, 3rd ed.][FSCT 3]
   (CISA, September 3, 2024), `refs/2024-cisa-sbom-baseline-attributes.pdf`.
   §2.2.1 SBOM meta-information, §2.2.2 component attributes, §2.3 undeclared
   data; each attribute has Minimum Expected, Recommended Practice and
