@@ -20,6 +20,7 @@ LIST_ATTRS = [
     "components_without_concluded_licenses",
     "components_without_copyright_texts",
     "all_components_without_info",
+    "components_without_advisory_info",
     "sbom_gen_context",
 ]
 

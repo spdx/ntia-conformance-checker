@@ -25,6 +25,7 @@ from spdx_tools.spdx.parser.parse_anything import parse_file as parse_spdx2_file
 from .constants import (
     DEFAULT_COMPLIANCE_STANDARD,
     DEFAULT_SBOM_SPEC,
+    DEPRECATED_COMPLIANCE_STANDARDS,
     SUPPORTED_COMPLIANCE_STANDARDS,
     SUPPORTED_COMPLIANCE_STANDARDS_DESC,
     SUPPORTED_SBOM_SPECS,
@@ -40,6 +41,8 @@ _OUTPUT_CHOICES = {
     "print": "Report in regular text format",
     "json": "Report in JSON format",
     "html": "Report in HTML format",
+    "sarif": "Report in SARIF 2.1.0 format",
+    "sarif-sbom": "Report in SARIF 2.1.0 format, with the SBOM embedded",
     "none": "No report",
 }
 
@@ -63,13 +66,17 @@ def get_parsed_args() -> argparse.Namespace:
             f"    {k:<11} {v}"
             for k, v in sorted(SUPPORTED_COMPLIANCE_STANDARDS_DESC.items())
         )
+        + "".join(
+            f"\n    {k:<11} Deprecated; use {v}"
+            for k, v in sorted(DEPRECATED_COMPLIANCE_STANDARDS.items())
+        )
         + "\n\n"
         "  Report output types (for --output):\n"
         + "\n".join(f"    {k:<11} {v}" for k, v in sorted(_OUTPUT_CHOICES.items()))
         + "\n\n"
         "Examples:\n"
         "  sbomcheck sbom.spdx\n"
-        "  sbomcheck -s spdx3 -c fsct3-min -v sbom.json\n"
+        "  sbomcheck -s spdx3 -c fsct3 -v sbom.json\n"
         "  sbomcheck sbom.yaml --output json --output-file report.json\n"
     )
 
@@ -99,7 +106,9 @@ def get_parsed_args() -> argparse.Namespace:
     parser.add_argument(
         "-c",
         "--comply",
-        choices=sorted(SUPPORTED_COMPLIANCE_STANDARDS),
+        choices=sorted(
+            SUPPORTED_COMPLIANCE_STANDARDS | set(DEPRECATED_COMPLIANCE_STANDARDS)
+        ),
         default=DEFAULT_COMPLIANCE_STANDARD,
         help=(
             "Compliance standards to check against; see below for details "
@@ -109,7 +118,21 @@ def get_parsed_args() -> argparse.Namespace:
     parser.add_argument(
         "--conform",  # alias of --comply
         dest="comply",
+        choices=sorted(
+            SUPPORTED_COMPLIANCE_STANDARDS | set(DEPRECATED_COMPLIANCE_STANDARDS)
+        ),
         help=argparse.SUPPRESS,  # hide from help
+    )
+    parser.add_argument(
+        "-m",
+        "--mature",
+        dest="maturity",
+        metavar="LEVEL",
+        default="0",
+        help=(
+            "Maturity level of the compliance standard to check up to, as a "
+            "number or an id; 0 is the baseline [default: 0]"
+        ),
     )
     parser.add_argument(
         "-k",
@@ -330,6 +353,36 @@ def _print_text_output(
     return True
 
 
+def _print_sarif_output(
+    sbom: BaseChecker, *, output_file: str | None, embed_sbom: bool
+) -> bool:
+    """
+    Print the SARIF report, or write it to output_file when given.
+
+    Keys are not sorted: SARIF 2.1.0 §3.13.2 "version property" should appear
+    first.
+
+    Args:
+        sbom: The checker with results to report.
+        output_file: The file to save the report to, or None to print it.
+        embed_sbom: Whether to include the contents of the SBOM file.
+
+    Returns:
+        bool: False if the report file could not be written, otherwise True.
+    """
+    text = json.dumps(sbom.output_sarif(embed_sbom=embed_sbom), indent=2)
+    if not output_file:
+        print(text)
+        return True
+    try:
+        with open(output_file, "w", encoding="utf-8") as outfile:
+            outfile.write(text + "\n")
+    except OSError as exc:
+        logging.error("Could not write SARIF output file: %s", exc)
+        return False
+    return True
+
+
 def print_output(
     sbom: BaseChecker, *, output_type: str, output_file: str | None, verbose: bool
 ) -> bool:
@@ -364,6 +417,11 @@ def print_output(
                     return False
             else:
                 print(json.dumps(result_dict, indent=2, sort_keys=True))
+
+        case "sarif" | "sarif-sbom":
+            return _print_sarif_output(
+                sbom, output_file=output_file, embed_sbom=output_type == "sarif-sbom"
+            )
 
         case "html":
             html_output = sbom.output_html()

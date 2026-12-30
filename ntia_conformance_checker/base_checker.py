@@ -20,11 +20,14 @@ from .adapters import NullAdapter, SbomAdapter, Spdx2Adapter, Spdx3Adapter
 from .constants import DEFAULT_SBOM_SPEC
 from .graph_utils import analyze_graph
 from .report import (
+    MISSING_ADVISORY,
+    MISSING_REQUIRED,
     ReportContext,
     report_html,
     report_json,
     report_text,
 )
+from .report_sarif import UnmetRequirement, report_sarif
 from .spdx3_utils import (
     parse_spdx3_file,
     validate_spdx3_data,
@@ -36,6 +39,27 @@ if TYPE_CHECKING:
     from spdx_python_model.bindings import v3_0_1 as spdx3
     from spdx_tools.spdx.model.document import Document
     from spdx_tools.spdx.validation.validation_message import ValidationMessage
+
+# Component element ids (model.COMPONENT_ELEMENT_IDS) the checker evaluates,
+# each with the attribute listing the components that miss the element.
+_COMPONENT_ELEMENT_ATTRS: dict[str, str] = {
+    "name": "components_without_names",
+    "version": "components_without_versions",
+    "unique_identifier": "components_without_identifiers",
+    "supplier": "components_without_suppliers",
+    "concluded_license": "components_without_concluded_licenses",
+    "copyright_notice": "components_without_copyright_texts",
+}
+
+# Document element ids (model.DOCUMENT_ELEMENT_IDS) the checker evaluates,
+# each with the attribute that is truthy when the document has the element.
+_DOCUMENT_ELEMENT_ATTRS: dict[str, str] = {
+    "author": "doc_author",
+    "timestamp": "doc_timestamp",
+    "spec_version": "doc_version",
+    "dependency_relationship": "dependency_relationships",
+    "sbom_type": "sbom_gen_context",
+}
 
 
 # pylint: disable=too-many-instance-attributes,too-many-public-methods
@@ -72,13 +96,14 @@ class BaseChecker(ABC):
         ),
     }
 
-    compliance_standard: str = ""  # fsct3-min, ntia
+    compliance_standard: str = ""  # bsi, fsct3, ntia
     sbom_spec: str = ""  # spdx2, spdx3
 
     # These are detectable by spdx-tools, so not needed for now.
     # file_format: str = ""  # json, rdf-xml, tag-value, yaml, xml
 
     file: str = ""
+    validate: bool = True  # Validate the file against its SPDX specification?
 
     # For SPDX 3, we have to use SHACLObjectSet instead of SpdxDocument,
     # because we need access to relationships and other elements that are not
@@ -101,6 +126,11 @@ class BaseChecker(ABC):
     components_without_copyright_texts: list[tuple[str, str]]
     # (info name, components missing that info) pairs.
     all_components_without_info: list[tuple[str, list[tuple[str, str]]]]
+    # The same for info that the standard only recommends; info that it only
+    # permits is in neither list.
+    components_without_advisory_info: list[tuple[str, list[tuple[str, str]]]]
+    # Indexes of the rows of table_elements that are recommendations.
+    _advisory_rows: frozenset[int] = frozenset()
     sbom_gen_context: list[str]  # SBOM types (SPDX 3 only)
 
     doc_version: bool = False  # Has SPDX document version?
@@ -149,6 +179,11 @@ class BaseChecker(ABC):
         """Conformance messages from compliance/conformance checks."""
         return self._conformance_messages
 
+    @property
+    def maturity(self) -> int:
+        """The ordinal of the highest maturity level evaluated; 0 is the baseline."""
+        return 0
+
     @abstractmethod
     def check_compliance(self) -> bool:
         """Abstract method to check compliance/conformance."""
@@ -175,6 +210,7 @@ class BaseChecker(ABC):
         # self.file_format = ""
 
         self.file = file
+        self.validate = validate
 
         # Make sure the logs are instance variables and not class variables
         # to avoid shared state between instances.
@@ -278,6 +314,7 @@ class BaseChecker(ABC):
         self.components_without_concluded_licenses = []
         self.components_without_copyright_texts = []
         self.all_components_without_info = []
+        self.components_without_advisory_info = []
         self.sbom_gen_context = []
 
     def _all_provided(self, missing: Sized) -> bool:
@@ -303,6 +340,55 @@ class BaseChecker(ABC):
             bool: True if no root or relationship refers to a missing element.
         """
         return not self.has_unknown_pointers
+
+    def components_without(self, element_id: str) -> list[tuple[str, str]]:
+        """
+        Retrieve the components that miss an element.
+
+        Rule probes read the results through this method and
+        :meth:`document_has`; see
+        :class:`~ntia_conformance_checker.probes.CheckerProtocol`.
+
+        An empty list does not always mean that every component has the
+        element: it is also empty when the file was not parsed or no
+        component was evaluated (see ``components_evaluated``). The lists
+        are the ones every checker shares; results a checker keeps under
+        other names, such as some of ``BSIChecker``, are not read.
+
+        Args:
+            element_id: A component element id; see
+                :data:`~ntia_conformance_checker.model.COMPONENT_ELEMENT_IDS`.
+
+        Returns:
+            list[tuple[str, str]]: (name, SPDX ID) of each evaluated component
+                that misses the element.
+
+        Raises:
+            ValueError: If the checker does not evaluate ``element_id``.
+        """
+        attr = _COMPONENT_ELEMENT_ATTRS.get(element_id)
+        if attr is None:
+            raise ValueError(f"Cannot evaluate component element {element_id!r}")
+        return list(getattr(self, attr))
+
+    def document_has(self, element_id: str) -> bool:
+        """
+        Check if the SBOM document has an element.
+
+        Args:
+            element_id: A document element id; see
+                :data:`~ntia_conformance_checker.model.DOCUMENT_ELEMENT_IDS`.
+
+        Returns:
+            bool: True if the document has the element.
+
+        Raises:
+            ValueError: If the checker does not evaluate ``element_id``.
+        """
+        attr = _DOCUMENT_ELEMENT_ATTRS.get(element_id)
+        if attr is None:
+            raise ValueError(f"Cannot evaluate document element {element_id!r}")
+        return bool(getattr(self, attr))
 
     def check_doc_version(self) -> bool:
         """Check if the document's specification version exists."""
@@ -496,15 +582,26 @@ class BaseChecker(ABC):
         if self._parsing_errors:
             return
 
-        if not self.all_components_without_info:
-            return
+        for label, components_without_info in (
+            (MISSING_REQUIRED, self.all_components_without_info),
+            (MISSING_ADVISORY, self.components_without_advisory_info),
+        ):
+            if components_without_info:
+                print(label)
+            for info_name, components in components_without_info:
+                print(
+                    f"{info_name} ({len(components)}): "
+                    f"{', '.join([name for name, _ in components])}"
+                )
 
-        print("Missing required information in these components:")
-        for info_name, components in self.all_components_without_info:
-            print(
-                f"{info_name} ({len(components)}): "
-                f"{', '.join([name for name, _ in components])}"
-            )
+    def _maturity_label(self) -> str:
+        """
+        Get the maturity level to state in the text and HTML reports.
+
+        Returns:
+            str: The level, or empty to state none.
+        """
+        return ""
 
     def print_table_output(self, verbose: bool = False) -> None:
         """
@@ -521,7 +618,11 @@ class BaseChecker(ABC):
             compliance_standard=getattr(self, "compliance_standard", ""),
             compliant=getattr(self, "compliant", False),
             requirement_results=getattr(self, "table_elements", []),
+            advisory_rows=self._advisory_rows,
             components_without_info=getattr(self, "all_components_without_info", []),
+            components_without_advisory_info=getattr(
+                self, "components_without_advisory_info", []
+            ),
             validation_messages=self._validation_messages,
             conformance_messages=self._conformance_messages,
             parsing_errors=self._parsing_errors,
@@ -529,6 +630,7 @@ class BaseChecker(ABC):
             missing_element_ids=getattr(self, "missing_element_ids", set()),
             floating_component_ids=getattr(self, "floating_component_ids", set()),
             components_evaluated=self.components_evaluated,
+            maturity=self._maturity_label(),
         )
 
         print(report_text(report_context, verbose))
@@ -545,7 +647,11 @@ class BaseChecker(ABC):
             compliance_standard=getattr(self, "compliance_standard", ""),
             compliant=getattr(self, "compliant", False),
             requirement_results=getattr(self, "table_elements", []),
+            advisory_rows=self._advisory_rows,
             components_without_info=getattr(self, "all_components_without_info", []),
+            components_without_advisory_info=getattr(
+                self, "components_without_advisory_info", []
+            ),
             validation_messages=self._validation_messages,
             conformance_messages=self._conformance_messages,
             parsing_errors=self._parsing_errors,
@@ -553,6 +659,7 @@ class BaseChecker(ABC):
             missing_element_ids=getattr(self, "missing_element_ids", set()),
             floating_component_ids=getattr(self, "floating_component_ids", set()),
             components_evaluated=self.components_evaluated,
+            maturity=self._maturity_label(),
         )
 
         return report_html(report_context, verbose=True)
@@ -564,6 +671,42 @@ class BaseChecker(ABC):
         Subclasses may override to provide custom fields.
         """
         return report_json(self)
+
+    def output_sarif(self, embed_sbom: bool = False) -> dict[str, Any]:
+        """
+        Create a SARIF 2.1.0 log.
+
+        Args:
+            embed_sbom: Whether to include the contents of the SBOM file.
+
+        Returns:
+            dict[str, Any]: The log, with the verdict in
+                ``runs[0].properties``, the problems in the SBOM document that
+                do not depend on the rules of the standard, and the requirements
+                that are not met.
+        """
+        unmet = self._get_unmet_requirements()
+        return report_sarif(self, unmet=unmet, embed_sbom=embed_sbom)
+
+    def _get_unmet_requirements(self) -> list[UnmetRequirement]:
+        """
+        List what the SBOM must have but does not, for a checker without rules.
+
+        Returns:
+            list[UnmetRequirement]: One for each component that misses an element.
+        """
+        return [
+            UnmetRequirement(
+                element,
+                self._COMPONENTS_WITHOUT_INFO[element][1].removeprefix(
+                    "Components missing "
+                ),
+                component_id,
+                name,
+            )
+            for element, components in self.all_components_without_info
+            for name, component_id in components
+        ]
 
     def _evaluate_graph_connectivity(self) -> None:
         """

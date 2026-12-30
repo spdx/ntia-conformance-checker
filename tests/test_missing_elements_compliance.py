@@ -23,7 +23,7 @@ EXTERNAL = "https://example.org/external"
     [
         ("ntia", SPDX2, "SPDXRef-Missing", False),
         ("ntia", SPDX3, "https://example.org/missing", False),
-        ("fsct3-min", SPDX3, "https://example.org/missing", False),
+        ("fsct3", SPDX3, "https://example.org/missing", False),
         ("bsi", BSI, "https://example.org/missing", False),
         ("ntia", SPDX2, "DocumentRef-spdx-tool-1.2:SPDXRef-Other", True),
         ("ntia", SPDX3, EXTERNAL, True),
