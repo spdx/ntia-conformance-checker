@@ -10,8 +10,11 @@ Clause numbers are those of SARIF 2.1.0 incorporating Errata 01:
 https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/sarif-v2.1.0-errata01-os-complete.html
 
 Every checker reports the tool and the verdict. A checker that evaluates a
-:class:`~.spec.Spec` also reports its rules, their categories and
-their outcomes.
+:class:`~.spec.Spec` also reports its rules and their categories.
+
+Results are problems only. Tools that import a log, such as GitHub code scanning
+and GitLab, do not read ``kind``, so they would show a rule that passed as a
+problem. ``run.properties`` has the outcome of every rule.
 
 * If the SBOM cannot be parsed, the run failed: each error is a notification
   (§3.58.6 "level property"). There is no result. A checker with rules gives
@@ -20,6 +23,7 @@ their outcomes.
 
 from __future__ import annotations
 
+import logging
 import re
 import uuid
 from importlib.metadata import PackageNotFoundError, version
@@ -53,9 +57,63 @@ def _message(text: str) -> dict[str, str]:
 
     Returns:
         dict[str, str]: The message, with braces doubled so that they are not
-            placeholders (§3.11.5).
+            placeholders (§3.11.5). If the text has ``](``, which every
+            embedded link needs, its backslashes and square brackets are
+            escaped so that none is a link; elsewhere they may appear
+            unescaped (§3.11.6).
     """
-    return {"text": text.replace("{", "{{").replace("}", "}}")}
+    text = text.replace("{", "{{").replace("}", "}}")
+    if "](" in text:
+        text = re.sub(r"([\\\[\]])", r"\\\1", text)
+    return {"text": text}
+
+
+def _warn_of_link_syntax(run: dict[str, Any]) -> None:
+    """
+    Log one warning if a message of the run had link syntax.
+
+    Args:
+        run: The run. A message that :func:`_message` escaped has an escaped
+            ``](``, which no other message has.
+    """
+    notifications = run["invocations"][0].get("toolExecutionNotifications", [])
+    texts = [entry["message"]["text"] for entry in (*run["results"], *notifications)]
+    count = sum(r"\](" in text for text in texts)
+    if count:
+        logging.warning(
+            "%d message(s) that have link syntax are shown as plain text in the "
+            "SARIF log.",
+            count,
+        )
+
+
+# ---- Locations ------------------------------------------------------------
+
+
+def _locations(
+    element_id: str = "", kind: str = "element", name: str = ""
+) -> list[dict[str, Any]]:
+    """
+    Locate a result (§3.27.12 "locations property").
+
+    Args:
+        element_id: SPDX ID of the element concerned; empty for the document.
+        kind: The kind of the element (§3.33.7 "kind property").
+        name: Name of the element, if known.
+
+    Returns:
+        list[dict[str, Any]]: One location, or none if there is no element.
+            The element is identified by its SPDX ID, as the fully qualified
+            name of a top-level logical location equals its name (§3.33.5);
+            its own name is in the property bag.
+    """
+    location: dict[str, Any] = {}
+    if element_id or name:
+        logical: dict[str, Any] = {"name": element_id or name, "kind": kind}
+        if name:
+            logical["properties"] = {"elementName": name}
+        location["logicalLocations"] = [logical]
+    return [location] if location else []
 
 
 # ---- Rules and taxonomy ---------------------------------------------------
@@ -190,6 +248,76 @@ def _descriptor(spec: Spec, rule: SpecRule, checked: bool) -> dict[str, Any]:
     }
 
 
+# ---- Results of rules -----------------------------------------------------
+
+
+def _missing_text(what: str, component_id: str = "", name: str = "") -> str:
+    """
+    Say that something is missing.
+
+    Args:
+        what: What is missing.
+        component_id: SPDX ID of the component; empty if none.
+        name: Name of the component, if known.
+
+    Returns:
+        str: The sentence, with the ID, as components can have the same name.
+    """
+    if not component_id and not name:
+        return f"The SBOM document is missing {what}."
+    known = f"'{name}' ({component_id})" if name and component_id else ""
+    return f"Component {known or repr(name or component_id)} is missing {what}."
+
+
+def _rule_results(
+    spec: Spec, rule: SpecRule, result: RuleResult
+) -> list[dict[str, Any]]:
+    """
+    Report what is missing under a rule (§3.27 "result object").
+
+    Args:
+        spec: The standard.
+        rule: A rule of the standard.
+        result: The result of the rule.
+
+    Returns:
+        list[dict[str, Any]]: One result per finding, with the severity of the
+            rule. None if nothing is missing, or if the rule is a permission,
+            as its absence is not a problem.
+    """
+    level = spec.severity(rule)
+    if result.outcome != "missing" or level == "none":
+        return []
+    results = []
+    for finding in result.findings:
+        element, name = finding.component_id, finding.component_name
+        if finding.is_document_level:
+            element = ""
+        text = _missing_text(rule.element_description or rule.slug, element, name)
+        results.append(
+            {
+                "ruleId": result.rule_id,
+                "kind": "fail",
+                "level": level,
+                "message": _message(finding.note or text),
+                "locations": _locations(element, "package", name),
+            }
+        )
+    return results
+
+
+def _index_rules(run: dict[str, Any]) -> None:
+    """
+    Give each result the index of its rule, so that tools can group them.
+
+    Args:
+        run: The run, with all rules and results.
+    """
+    index = {rule["id"]: i for i, rule in enumerate(run["tool"]["driver"]["rules"])}
+    for result in run["results"]:
+        result["ruleIndex"] = index[result["ruleId"]]
+
+
 # ---- Log ------------------------------------------------------------------
 
 
@@ -268,11 +396,12 @@ def _invocation(checker: BaseChecker) -> dict[str, Any]:
 
 def _add_rules(
     run: dict[str, Any],
+    checker: BaseChecker,
     spec: Spec,
     outcomes: Mapping[str, RuleResult],
 ) -> None:
     """
-    Add the rules of a standard, and their categories, to a run.
+    Add the rules of a standard, their categories and their results to a run.
 
     A rule that the maturity level of the run turns on is off by default, so the
     invocation overrides its configuration (§3.20.5
@@ -280,6 +409,7 @@ def _add_rules(
 
     Args:
         run: The run to add to.
+        checker: The checker with results to report.
         spec: The standard that the checker evaluates.
         outcomes: Rule id to its result, for every rule of ``spec``.
     """
@@ -294,6 +424,8 @@ def _add_rules(
                 {"descriptor": reference, "configuration": {"enabled": True}}
             )
         driver["rules"].append(_descriptor(spec, rule, checked))
+        if checker.doc:
+            run["results"] += _rule_results(spec, rule, result)
     if overrides:
         invocation = run["invocations"][0]
         invocation["ruleConfigurationOverrides"] = overrides
@@ -337,5 +469,7 @@ def report_sarif(
     if spec is not None:
         properties["maturityTarget"] = checker.maturity
         properties["ruleOutcomes"] = {k: v.outcome for k, v in outcomes.items()}
-        _add_rules(run, spec, outcomes)
+        _add_rules(run, checker, spec, outcomes)
+    _index_rules(run)
+    _warn_of_link_syntax(run)
     return {"version": _SARIF_VERSION, "$schema": _SARIF_SCHEMA, "runs": [run]}

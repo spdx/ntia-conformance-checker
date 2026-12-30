@@ -10,6 +10,7 @@ Clause numbers are those of SARIF 2.1.0 incorporating Errata 01.
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -56,14 +57,20 @@ def _run(checker: BaseChecker) -> dict[str, Any]:
     assert list(log) == ["version", "$schema", "runs"]
     assert log["version"] == "2.1.0"
     run: dict[str, Any] = json.loads(json.dumps(log))["runs"][0]
+    rules = run["tool"]["driver"]["rules"]
+    for result in run["results"]:
+        assert rules[result["ruleIndex"]]["id"] == result["ruleId"]
+        # Tools that do not read "kind" show every result as a problem.
+        assert result["kind"] == "fail"
+        assert result["level"] in ("error", "warning", "note")
     assert run["properties"]["conformant"] is checker.compliant
     return run
 
 
 @pytest.mark.parametrize("standard", ["ntia", "fsct3"])
 @pytest.mark.parametrize("path", [SPDX2, SPDX3, NO_SUPPLIER2, NO_SUPPLIER3])
-def test_rules(standard: str, path: str) -> None:
-    """Rules are those of the spec; outcomes agree with ``rule_results()``."""
+def test_rules_and_results(standard: str, path: str) -> None:
+    """Rules are those of the spec; results agree with ``rule_results()``."""
     checker = _check_rules(path, standard)
     run = _run(checker)
     outcomes = checker.rule_results()
@@ -106,6 +113,68 @@ def test_rules(standard: str, path: str) -> None:
         assert ("does not cover" in full) == (
             rule.element_id == "dependency_relationship"
         )
+
+        kinds = [r["kind"] for r in run["results"] if r["ruleId"] == rule_id]
+        expected: dict[str, list[str]] = {
+            "present": [],
+            "missing": ["fail"] * len(outcomes[rule_id].findings),
+            "out-of-scope": [],
+            "not-checked": [],
+        }
+        assert kinds == expected[outcomes[rule_id].outcome]
+
+
+@pytest.mark.parametrize(
+    ("path", "rule_id", "element", "level"),
+    [
+        (NO_SUPPLIER2, SUPPLIER_RULE, True, "error"),
+        (SPDX2, "BOM-FSCT2024-META-003", False, "warning"),
+    ],
+)
+def test_fail_result(
+    path: str,
+    rule_id: str,
+    element: bool,
+    level: str,
+) -> None:
+    """A finding has the level of its rule and names the component."""
+    checker = _check_rules(path, "ntia" if "NTIA" in rule_id else "fsct3")
+    finding = checker.rule_results()[rule_id].findings[0]
+    result = next(r for r in _run(checker)["results"] if r["ruleId"] == rule_id)
+    assert result["level"] == level
+    if element:
+        (location,) = result["locations"]
+        (logical,) = location["logicalLocations"]
+        assert logical == {
+            "name": finding.component_id,
+            "kind": "package",
+            "properties": {"elementName": finding.component_name},
+        }
+        assert finding.component_name in result["message"]["text"]
+    else:
+        assert not result["locations"]
+        assert result["message"]["text"].startswith("The SBOM document is missing ")
+
+
+@pytest.mark.parametrize(
+    ("changes", "levels"),
+    [
+        ({"provision": "recommendation"}, {"warning"}),
+        ({"provision": "permission"}, set()),
+        ({"sbom_specs": ("spdx3",)}, set()),
+    ],
+)
+def test_other_outcomes(changes: dict[str, Any], levels: set[str]) -> None:
+    """Only a missing requirement or recommendation is a problem."""
+    spec = get_spec("ntia")
+    rule = spec.rules[0]
+    if "provision" in changes:
+        rule = replace(rule, **changes)
+        changes = {}
+    spec = replace(spec, rules=(rule,), **changes)
+    run = _run(RuleBasedChecker(str(DATA / NO_SUPPLIER2), compliance=spec))
+    results = [r for r in run["results"] if r["ruleId"] == SUPPLIER_RULE]
+    assert {r["level"] for r in results} == levels
 
 
 @pytest.mark.parametrize("maturity", [0, 1])
@@ -163,13 +232,25 @@ def test_rule_with_little_metadata(uri: str) -> None:
         assert "markdown" not in described["help"]
 
 
-def test_spec_without_taxonomy() -> None:
-    """There is no taxonomy to refer to."""
+def test_spec_without_taxonomy_and_sbom_without_components(tmp_path: Path) -> None:
+    """There is no taxonomy to refer to; the note of a finding is its message."""
+    sbom = tmp_path / "sbom.json"
+    data = json.loads((DATA / SPDX2).read_text(encoding="utf-8"))
+    for key in ("packages", "relationships", "documentDescribes"):
+        data.pop(key, None)
+    sbom.write_text(json.dumps(data), encoding="utf-8")
     spec = replace(get_spec("ntia"), taxonomies=SpecTaxonomies())
-    run = _run(RuleBasedChecker(str(DATA / SPDX2), compliance=spec))
+    checker = RuleBasedChecker(str(sbom), compliance=spec)
+    (finding,) = checker.rule_results()[SUPPLIER_RULE].findings
+    run = _run(checker)
     assert "taxonomies" not in run
     assert "supportedTaxonomies" not in run["tool"]["driver"]
     assert not any(r.get("relationships") for r in run["tool"]["driver"]["rules"])
+    texts = [
+        r["message"]["text"] for r in run["results"] if r["ruleId"] == SUPPLIER_RULE
+    ]
+    assert finding.note
+    assert texts == [finding.note]
 
 
 def test_maturity_level_without_rules() -> None:
@@ -221,10 +302,31 @@ def test_taxon_guids_are_stable() -> None:
     assert taxonomy["taxa"][0]["guid"] == "ee45ac73-770a-5ef5-b988-f93e56b59a18"
 
 
-def test_message_is_literal() -> None:
-    """Text from the SBOM makes no placeholder (§3.11.5)."""
-    checker = _check(SPDX2, "ntia")
-    checker.doc = None
-    checker.parsing_errors.extend(["No {0}."] * 2)
-    (error,) = _run(checker)["invocations"][0]["toolExecutionNotifications"]
-    assert error["message"]["text"] == "No {{0}}."
+@pytest.mark.parametrize(
+    ("name", "expected"),
+    [
+        ("[{0}](x:y)", r"\[{{0}}\](x:y)"),
+        (r"[click\](http://evil.example)", r"\[click\\\](http://evil.example)"),
+        (r"[click\\](x:y)", r"\[click\\\\\](x:y)"),
+        ("[[a]](1)", r"\[\[a\]\](1)"),
+        (r"C:\a [b] {c}", r"C:\a [b] {{c}}"),
+    ],
+)
+def test_message_is_literal(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture, name: str, expected: str
+) -> None:
+    """
+    Text from the SBOM makes no placeholder (§3.11.5) or link (§3.11.6).
+
+    Escaping link syntax is logged as one warning.
+    """
+    text = (DATA / NO_SUPPLIER2).read_text(encoding="utf-8")
+    sbom = tmp_path / "sbom.json"
+    sbom.write_text(text.replace('"glibc"', json.dumps(name)), encoding="utf-8")
+    results = _run(SbomChecker(str(sbom), compliance="ntia"))["results"]
+    texts = [r["message"]["text"] for r in results]
+    assert any(f"'{expected}'" in text for text in texts)
+    # The syntax of §3.11.6, up to the link destination.
+    link = re.compile(r"\[([^\\\[\]]|\\[\\\[\]])*\]\(")
+    assert not any(link.search(text) for text in texts)
+    assert caplog.text.count("have link syntax") == ("](" in name)
