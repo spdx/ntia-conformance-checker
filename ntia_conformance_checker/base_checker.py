@@ -27,6 +27,7 @@ from .report import (
     report_json,
     report_text,
 )
+from .report_sarif import report_sarif
 from .spdx3_utils import (
     parse_spdx3_file,
     validate_spdx3_data,
@@ -668,6 +669,16 @@ class BaseChecker(ABC):
         Subclasses may override to provide custom fields.
         """
         return report_json(self)
+
+    def output_sarif(self) -> dict[str, Any]:
+        """
+        Create a SARIF 2.1.0 log.
+
+        Returns:
+            dict[str, Any]: The log, with the verdict in
+                ``runs[0].properties``.
+        """
+        return report_sarif(self)
 
     def _evaluate_graph_connectivity(self) -> None:
         """
