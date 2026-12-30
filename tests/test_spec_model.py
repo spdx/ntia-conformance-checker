@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import copy
 import dataclasses
+import json
 import pickle
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -34,6 +35,8 @@ from ntia_conformance_checker.spec_loader import (
 )
 
 _RULES_DIR = Path(registry.__file__).parent / "rules"
+# Rules of the BOM vocabulary, the source of truth for ids, slugs and levels
+_ONTOLOGY = Path(__file__).parent / "data" / "ontology_rules.json"
 
 if TYPE_CHECKING:
     from ntia_conformance_checker.model import Finding
@@ -96,8 +99,8 @@ def _ids(spec: Spec, rules: tuple[SpecRule, ...]) -> set[str]:
 
 def test_rule_id_derivation() -> None:
     s = _demo_spec()
-    assert s.rule_id(s.rules[0]) == "SBOM-DEMO-C-001"
-    assert s.rule_id(s.rules[1]) == "SBOM-DEMO-C-002"
+    assert s.rule_id(s.rules[0]) == "CUSTOM-DEMO-C-001"
+    assert s.rule_id(s.rules[1]) == "CUSTOM-DEMO-C-002"
 
 
 # ---- maturity target scoping --------------------------------------------
@@ -108,16 +111,16 @@ def test_active_rules_scoped_by_target() -> None:
     # target 0: maturity-0 active rules only (1, 3, 4); excludes mat-1 (2) and
     # catalogue-only (5).
     assert _ids(s, s.active_rules(0)) == {
-        "SBOM-DEMO-C-001",
-        "SBOM-DEMO-C-003",
-        "SBOM-DEMO-C-004",
+        "CUSTOM-DEMO-C-001",
+        "CUSTOM-DEMO-C-003",
+        "CUSTOM-DEMO-C-004",
     }
     # target 1: rule 2 comes into scope.
     assert _ids(s, s.active_rules(1)) == {
-        "SBOM-DEMO-C-001",
-        "SBOM-DEMO-C-002",
-        "SBOM-DEMO-C-003",
-        "SBOM-DEMO-C-004",
+        "CUSTOM-DEMO-C-001",
+        "CUSTOM-DEMO-C-002",
+        "CUSTOM-DEMO-C-003",
+        "CUSTOM-DEMO-C-004",
     }
     # None: no maturity filter (all active rules).
     assert _ids(s, s.active_rules()) == _ids(s, s.active_rules(1))
@@ -127,8 +130,8 @@ def test_blocking_rules_requirement_and_in_scope_only() -> None:
     s = _demo_spec()
     # target 0: only requirement + maturity<=0 -> rule 1 (3 recommendation,
     # 4 permission, 2 out of scope).
-    assert _ids(s, s.blocking_rules(0)) == {"SBOM-DEMO-C-001"}
-    assert _ids(s, s.blocking_rules(1)) == {"SBOM-DEMO-C-001", "SBOM-DEMO-C-002"}
+    assert _ids(s, s.blocking_rules(0)) == {"CUSTOM-DEMO-C-001"}
+    assert _ids(s, s.blocking_rules(1)) == {"CUSTOM-DEMO-C-001", "CUSTOM-DEMO-C-002"}
 
 
 def test_emitted_rules_not_maturity_filtered() -> None:
@@ -149,9 +152,9 @@ def test_max_maturity_and_ordinals() -> None:
 def test_provision_severity_mapping() -> None:
     s = _demo_spec()
     sev = {s.rule_id(r): s.severity(r) for r in s.rules}
-    assert sev["SBOM-DEMO-C-001"] == "error"  # requirement (default)
-    assert sev["SBOM-DEMO-C-003"] == "warning"  # recommendation
-    assert sev["SBOM-DEMO-C-004"] == "none"  # permission
+    assert sev["CUSTOM-DEMO-C-001"] == "error"  # requirement (default)
+    assert sev["CUSTOM-DEMO-C-003"] == "warning"  # recommendation
+    assert sev["CUSTOM-DEMO-C-004"] == "none"  # permission
 
 
 def test_default_provision_is_requirement() -> None:
@@ -231,7 +234,7 @@ def _write(tmp_path: Path, text: str) -> Path:
 def test_loader_flat_spec_gets_default_level(tmp_path: Path) -> None:
     s = load_spec(_write(tmp_path, _GOOD))
     assert [(m.level, m.id) for m in s.maturity_levels] == [(0, "required")]
-    assert s.rule_id(s.rules[0]) == "SBOM-DEMO-C-001"
+    assert s.rule_id(s.rules[0]) == "CUSTOM-DEMO-C-001"
 
 
 def test_element_concept_uris_defaults_empty_and_round_trips(tmp_path: Path) -> None:
@@ -266,10 +269,20 @@ def _with(extra: str) -> str:  # _GOOD with extra keys on its rule
 _TWO_LEVELS = "maturity_levels:\n  - {level: 0, id: a}\n  - {level: 1, id: b}\n"
 _REJECTED = {
     # enums / references
+    "unknown sbom_specs": _GOOD.replace("id: demo", "id: demo\n  sbom_specs: [spdx4]"),
+    "duplicate sbom_specs": _GOOD.replace(
+        "id: demo", "id: demo\n  sbom_specs: [spdx3, spdx3]"
+    ),
+    "sbom_specs scalar": _GOOD.replace("id: demo", "id: demo\n  sbom_specs: spdx3"),
     "bad provision": _with("provision: shall"),
     "bad status": _with("status: enabled"),
     "undeclared maturity": _with("maturity: 1"),
     "bad spec id token": _GOOD.replace("id: demo", "id: Demo-3"),
+    "lowercase rule_prefix": _GOOD.replace("id: demo", "id: demo\n  rule_prefix: bom"),
+    "rule_prefix trailing hyphen": _GOOD.replace(
+        "id: demo", "id: demo\n  rule_prefix: BOM-"
+    ),
+    "rule_prefix null": _GOOD.replace("id: demo", "id: demo\n  rule_prefix:"),
     "unknown category": _GOOD.replace("spec_category: c", "spec_category: nope"),
     "unregistered probe": _GOOD.replace("require_document_attribute", "nope"),
     "unknown element_id": _with("element_id: bogus"),
@@ -439,7 +452,7 @@ def test_loader_keeps_quoted_scalars_as_strings(tmp_path: Path) -> None:
     text = _with("spec_clause_number: '1.10'").replace("code: C", "code: 'NO'")
     s = load_spec(_write(tmp_path, text))
     assert s.rules[0].spec_clause_number == "1.10"
-    assert s.rule_id(s.rules[0]) == "SBOM-DEMO-NO-001"
+    assert s.rule_id(s.rules[0]) == "CUSTOM-DEMO-NO-001"
 
 
 def test_loader_requires_baseline_level_zero(tmp_path: Path) -> None:
@@ -484,9 +497,9 @@ _CATALOGUE = {
     "ntia": "DF-001 supplier, DF-002 name, DF-003 version, DF-004 unique_identifier,"
     " DF-005 dependency_relationship, DF-006 author, DF-007 timestamp",
     "fsct3": "META-001 author, META-002 timestamp, META-003 sbom_type,"
-    " META-004 primary_component!, META-005 dependency_relationship,"
+    " META-004 primary_component!,"
     " COMP-001 name, COMP-002 version, COMP-003 supplier, COMP-004 unique_identifier,"
-    " COMP-005 cryptographic_hash!, COMP-006 relationship!,"
+    " COMP-005 cryptographic_hash!, COMP-006 dependency_relationship,"
     " COMP-007 concluded_license, COMP-008 copyright_notice",
 }  # "!" = catalogue-only
 
@@ -500,3 +513,55 @@ def test_shipped_catalogue_is_pinned(spec_id: str) -> None:
         for r in spec.rules
     ]
     assert got == [x.strip() for x in _CATALOGUE[spec_id].split(",")]
+
+
+@pytest.mark.parametrize("spec_id", ["ntia", "fsct3"])
+def test_rules_match_the_ontology_snapshot(spec_id: str) -> None:
+    # The level comes from the provision. A `ConditionalRequirement` of the
+    # vocabulary (level `warning`) is a `recommendation` in the rule files.
+    spec = get_spec(spec_id)
+    rules = {
+        spec.rule_id(r): {
+            "id": spec.rule_id(r),
+            "slug": r.slug,
+            "level": spec.severity(r),
+            "parent": None,  # Rule files have no sub-rules
+        }
+        for r in spec.rules
+        if r.status != "tbd"
+    }
+    known = json.loads(_ONTOLOGY.read_text(encoding="utf-8"))[spec_id]
+    assert rules == {rule["id"]: rule for rule in known}
+
+
+@pytest.mark.parametrize(
+    ("extra", "expected", "covers_spdx2"),
+    [
+        ("", (), True),
+        ("\n  sbom_specs: []", (), True),
+        ("\n  sbom_specs: [spdx3]", ("spdx3",), False),
+        ("\n  sbom_specs: [spdx3, spdx2]", ("spdx3", "spdx2"), True),
+    ],
+)
+def test_loader_sbom_specs(
+    tmp_path: Path, extra: str, expected: tuple[str, ...], covers_spdx2: bool
+) -> None:
+    s = load_spec(_write(tmp_path, _GOOD.replace("id: demo", f"id: demo{extra}")))
+    assert s.sbom_specs == expected
+    assert s.covers_sbom_spec("spdx2") is covers_spdx2
+    assert s.covers_sbom_spec("spdx3")
+
+
+def test_loader_rule_prefix(tmp_path: Path) -> None:
+    text = _GOOD.replace("id: demo", "id: demo\n  rule_prefix: BOM-DEMO2026")
+    s = load_spec(_write(tmp_path, text))
+    assert s.rule_id(s.rules[0]) == "BOM-DEMO2026-C-001"
+
+
+@pytest.mark.parametrize(
+    "path", sorted(_RULES_DIR.glob("*.yaml")), ids=lambda p: p.stem
+)
+def test_shipped_rule_ids_are_not_custom(path: Path) -> None:
+    """Only the example leaves out the prefix of the BOM vocabulary."""
+    prefix = load_spec(path).rule_prefix
+    assert prefix.startswith("BOM-") is (path.stem != "_example")

@@ -2,7 +2,7 @@
 # SPDX-FileType: SOURCE
 # SPDX-License-Identifier: Apache-2.0
 
-"""Tests that the JSON report is sorted and written in a stable form."""
+"""Tests that reports are sorted and JSON is written in a stable form."""
 
 import json
 from pathlib import Path
@@ -41,6 +41,22 @@ def test_graph_validation_sorted() -> None:
     assert graph["floatingComponents"]["floatingComponentIds"] == [
         f"{P}F{i}" for i in range(1, 6)
     ]
+
+
+@pytest.mark.parametrize("output_type", ["print", "html"])
+def test_missing_links_sorted(
+    capsys: pytest.CaptureFixture[str], output_type: str
+) -> None:
+    """Text and HTML list the links to missing elements in sorted order."""
+    print_output(
+        SbomChecker(SBOM_FILE, sbom_spec="spdx3"),
+        output_type=output_type,
+        output_file=None,
+        verbose=True,
+    )
+    out = capsys.readouterr().out
+    positions = [out.index(f"{P}{name}") for name in ("M1", "M2", "M3")]
+    assert positions == sorted(positions)
 
 
 @pytest.mark.parametrize("to_file", [True, False])
