@@ -285,7 +285,7 @@ class SpecRule:
     SARIF emits it as the rule's ``shortDescription.text``; CLI / HTML /
     future localisers should consume it from here rather than re-inventing
     wording in code.  Empty falls back to
-    ``"{element_description.capitalize()} is missing."``."""
+    ``"{element_description} is missing."``."""
 
     # -- Maturity / provision / status ------------------------------------
 

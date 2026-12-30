@@ -15,10 +15,11 @@ from spdx_tools.spdx.validation.validation_message import (
 )
 
 from .base_checker import _COMPONENT_ELEMENT_ATTRS, BaseChecker
-from .constants import DEFAULT_SBOM_SPEC
+from .constants import DEFAULT_SBOM_SPEC, MATURITY_ADVISORY
 from .model import COMPONENT_ELEMENT_IDS, Finding, RuleResult
 from .probes import lookup
 from .registry import get_spec
+from .report_sarif import report_sarif
 from .spec import Provision, Spec, SpecRule
 
 if TYPE_CHECKING:
@@ -198,6 +199,16 @@ class RuleBasedChecker(BaseChecker):
             ],
         }
 
+    def output_sarif(self) -> dict[str, Any]:
+        """
+        Create a SARIF 2.1.0 log.
+
+        Returns:
+            dict[str, Any]: The log of :class:`BaseChecker`, plus the rules of
+                the spec and their outcomes.
+        """
+        return report_sarif(self, self._spec, self._rule_results)
+
     def check_compliance(self) -> bool:
         """
         Check overall compliance with the spec.
@@ -305,7 +316,7 @@ class RuleBasedChecker(BaseChecker):
             return
         self._conformance_messages.append(
             ValidationMessage(
-                f"Advisory: no rule of {self._spec.id!r} is checked above maturity "
+                f"{MATURITY_ADVISORY}{self._spec.id!r} is checked above maturity "
                 f"level {highest}, so the result at level {self._maturity} is "
                 f"that of level {highest}.",
                 ValidationContext(),

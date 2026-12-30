@@ -14,6 +14,9 @@ SUPPORTED_SBOM_SPECS_DESC = {
 DEFAULT_SBOM_SPEC = "spdx2"
 SUPPORTED_SBOM_SPECS = set(SUPPORTED_SBOM_SPECS_DESC.keys())
 
+# Starts a message about the chosen maturity level, not about the SBOM.
+MATURITY_ADVISORY = "Advisory: no rule of "
+
 
 class TraversalDirection(Enum):
     """
