@@ -201,7 +201,7 @@ class SpecTaxonomies:
     from :attr:`SpecRule.spec_clause_number`, and every rule has an ``equal``
     relationship to its clause taxon.  Here name and taxa line up (both
     clause-flavoured), unlike :attr:`category`.  Empty disables the clause
-    taxonomy and the per-rule ``equal`` relationship."""
+    taxonomy and the per-rule ``equal`` relationship.  No report has it yet."""
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -286,6 +286,11 @@ class SpecRule:
     future localisers should consume it from here rather than re-inventing
     wording in code.  Empty falls back to
     ``"{element_description} is missing."``."""
+
+    check_limitation: str = ""
+    """What the check of the rule does not cover of the clause that it cites, in
+    one sentence.  SARIF adds it to the ``fullDescription.text`` of a rule that was
+    checked.  Empty if none is recorded."""
 
     # -- Maturity / provision / status ------------------------------------
 

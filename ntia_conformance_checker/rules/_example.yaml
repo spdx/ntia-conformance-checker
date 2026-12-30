@@ -22,7 +22,7 @@ spec:
   uri: https://example.org/demo  # fallback help URL when a rule omits its own
   taxonomies:                    # output-format-agnostic taxonomy names (optional)
     category: demo-elements      # SARIF category-taxonomy / OSCAL catalog id
-    clause: demo-clauses         # SARIF clause-taxonomy; omit to disable
+    clause: demo-clauses         # clause taxonomy; no report has it yet
 
 categories:                      # groupings of rules; each becomes a SARIF taxon
   - id: data-fields              # kebab-case; referenced by rule.spec_category
@@ -55,6 +55,8 @@ rules:
                                  # may treat each entry as skos:exactMatch.
     competency_question: All component names provided?   # report-table label
     warning: An SBOM component should have a name.       # diagnostic prose
+    # check_limitation: The check does not cover X.   # optional; what of the clause
+                                 # the check leaves out, for SARIF
     maturity: 0                  # which tier requires it; omitted -> 0
     provision: requirement       # requirement|recommendation|permission
                                  # -> severity error|warning|none; omitted -> requirement

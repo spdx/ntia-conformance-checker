@@ -10,7 +10,8 @@ Clause numbers are those of SARIF 2.1.0 incorporating Errata 01:
 https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/sarif-v2.1.0-errata01-os-complete.html
 
 Every checker reports the tool and the verdict. A checker that evaluates a
-:class:`~.spec.Spec` also reports its rules and their outcomes.
+:class:`~.spec.Spec` also reports its rules, their categories and
+their outcomes.
 
 * If the SBOM cannot be parsed, the run failed: each error is a notification
   (§3.58.6 "level property"). There is no result. A checker with rules gives
@@ -20,6 +21,7 @@ Every checker reports the tool and the verdict. A checker that evaluates a
 from __future__ import annotations
 
 import re
+import uuid
 from importlib.metadata import PackageNotFoundError, version
 from typing import TYPE_CHECKING, Any
 
@@ -56,7 +58,79 @@ def _message(text: str) -> dict[str, str]:
     return {"text": text.replace("{", "{{").replace("}", "}}")}
 
 
-# ---- Rules ----------------------------------------------------------------
+# ---- Rules and taxonomy ---------------------------------------------------
+
+
+def _guid(name: str) -> str:
+    """
+    Derive a GUID-valued string (§3.5.3) from a name.
+
+    Args:
+        name: A name that is unique among the names used in the log.
+
+    Returns:
+        str: The GUID, always the same for the same name.
+    """
+    return str(uuid.uuid5(uuid.NAMESPACE_URL, f"{_TOOL_URI}#{name}"))
+
+
+def _taxonomy_ref(spec: Spec) -> dict[str, str]:
+    """
+    Refer to the category taxonomy of a standard.
+
+    Args:
+        spec: A standard that names its category taxonomy.
+
+    Returns:
+        dict[str, str]: The name, and the GUID that the lookup needs (§3.54.2
+            "toolComponent lookup"); derived from the name, so it is stable.
+    """
+    name = spec.taxonomies.category
+    return {"name": name, "guid": _guid(name)}
+
+
+def _taxon_ref(spec: Spec, category_id: str) -> dict[str, str]:
+    """
+    Refer to a category within the taxonomy of a standard.
+
+    Args:
+        spec: A standard that names its category taxonomy.
+        category_id: The id of the category.
+
+    Returns:
+        dict[str, str]: The id, and the GUID that a reference needs (§3.52.2
+            "Constraints"); derived from the names, so it is stable.
+    """
+    guid = _guid(f"{spec.taxonomies.category}/{category_id}")
+    return {"id": category_id, "guid": guid}
+
+
+def _taxonomy(spec: Spec) -> dict[str, Any]:
+    """
+    Describe the categories of a standard (§3.19.3 "Taxonomies").
+
+    Args:
+        spec: A standard that names its category taxonomy.
+
+    Returns:
+        dict[str, Any]: An element of ``run.taxonomies``, with a taxon for
+            each category.
+    """
+    return {
+        **_taxonomy_ref(spec),
+        **({"informationUri": spec.uri} if spec.uri else {}),
+        "shortDescription": _message(f"Categories of {spec.title}."),
+        "taxa": [
+            {
+                **_taxon_ref(spec, category.id),
+                "name": category.title,
+                "shortDescription": _message(
+                    category.description or f"{category.title} of {spec.title}."
+                ),
+            }
+            for category in spec.categories
+        ],
+    }
 
 
 def _descriptor(spec: Spec, rule: SpecRule, checked: bool) -> dict[str, Any]:
@@ -78,6 +152,8 @@ def _descriptor(spec: Spec, rule: SpecRule, checked: bool) -> dict[str, Any]:
     full = f"{short} This is a {rule.provision} of {spec.title}."
     if not checked:
         full += " The checker lists this rule but did not check it."
+    elif rule.check_limitation:
+        full += f" {rule.check_limitation}"
     properties = {
         "tags": ["sbom", spec.id],  # §3.8.2 "Tags"
         "elementId": rule.element_id,
@@ -96,6 +172,11 @@ def _descriptor(spec: Spec, rule: SpecRule, checked: bool) -> dict[str, Any]:
         link_text = link_text.replace("{", "{{").replace("}", "}}")
         help_text["markdown"] = f"See [{link_text}](<{uri}>)."
     enabled = checked and rule.maturity == 0
+    relationships = []
+    if spec.taxonomies.category:  # §3.53.3 "kinds property"
+        taxon = _taxon_ref(spec, rule.spec_category)
+        target = {**taxon, "toolComponent": _taxonomy_ref(spec)}
+        relationships.append({"target": target, "kinds": ["superset"]})
     return {
         "id": spec.rule_id(rule),
         "name": spec.report_name(rule),
@@ -104,6 +185,7 @@ def _descriptor(spec: Spec, rule: SpecRule, checked: bool) -> dict[str, Any]:
         "help": help_text,
         **({"helpUri": uri} if uri else {}),
         "defaultConfiguration": {"enabled": enabled, "level": spec.severity(rule)},
+        "relationships": relationships,
         "properties": properties,
     }
 
@@ -190,7 +272,7 @@ def _add_rules(
     outcomes: Mapping[str, RuleResult],
 ) -> None:
     """
-    Add the rules of a standard to a run.
+    Add the rules of a standard, and their categories, to a run.
 
     A rule that the maturity level of the run turns on is off by default, so the
     invocation overrides its configuration (§3.20.5
@@ -215,6 +297,9 @@ def _add_rules(
     if overrides:
         invocation = run["invocations"][0]
         invocation["ruleConfigurationOverrides"] = overrides
+    if spec.taxonomies.category:  # §3.14.8 "taxonomies property"
+        run["taxonomies"] = [_taxonomy(spec)]
+        driver["supportedTaxonomies"] = [_taxonomy_ref(spec)]
 
 
 def report_sarif(

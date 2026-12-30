@@ -205,7 +205,7 @@ class RuleBasedChecker(BaseChecker):
 
         Returns:
             dict[str, Any]: The log of :class:`BaseChecker`, plus the rules of
-                the spec and their outcomes.
+                the spec, their categories and their outcomes.
         """
         return report_sarif(self, self._spec, self._rule_results)
 

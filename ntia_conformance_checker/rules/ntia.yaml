@@ -103,6 +103,8 @@ rules:
 
   # ---- Data Fields (document-level) ------------------------------------
 
+  # The limitation follows "IV. Minimum Elements > Practices and Processes >
+  # Known Unknowns", which asks for the completeness of the relationships.
   - number: 5
     slug: ntia-component-dependency-relationship-missing
     spec_category: data-fields
@@ -113,6 +115,9 @@ rules:
     element_description: dependency relationships
     competency_question: Dependency relationships provided?
     warning: An SBOM should declare at least one dependency relationship.
+    check_limitation: >-
+      The check does not cover the relationships of each component, or whether they
+      are complete.
     probe:
       name: require_document_attribute
       params: { attribute: dependency_relationship }

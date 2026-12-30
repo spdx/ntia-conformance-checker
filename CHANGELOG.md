@@ -39,6 +39,9 @@ and this project adheres to [Semantic Versioning][semver].
 - `sbom_specs` in a rule file limits a standard to some SBOM specifications,
   e.g. `[spdx3]`; on others the rules that it checks are `not-applicable`, the
   SBOM is not conformant, and the report says why ([#535])
+- `check_limitation` of a rule in a rule file says what its check does not cover;
+  the SARIF description of the rule has it. The dependency relationship rules of
+  `ntia` and `fsct3` have one
 
 ### Changed
 
