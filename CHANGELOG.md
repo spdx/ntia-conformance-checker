@@ -41,7 +41,7 @@ and this project adheres to [Semantic Versioning][semver].
   SBOM is not conformant, and the report says why ([#535])
 - `check_limitation` of a rule in a rule file says what its check does not cover;
   the SARIF description of the rule has it. The dependency relationship rules of
-  `ntia` and `fsct3` have one
+  `ntia` and `fsct3` have one ([#543])
 
 ### Changed
 
@@ -144,6 +144,7 @@ and this project adheres to [Semantic Versioning][semver].
 [#526]: https://github.com/spdx/ntia-conformance-checker/pull/526
 [#532]: https://github.com/spdx/ntia-conformance-checker/pull/532
 [#535]: https://github.com/spdx/ntia-conformance-checker/pull/535
+[#543]: https://github.com/spdx/ntia-conformance-checker/pull/543
 
 ## [6.1.1] - 2026-11-27
 
