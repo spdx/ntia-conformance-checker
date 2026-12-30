@@ -4,7 +4,7 @@
 
 """SPDX 3.x specific data extraction adapter."""
 
-from typing import Union
+from typing import Union, cast
 
 from spdx_python_model.bindings import v3_0_1 as spdx3
 from spdx_tools.spdx.validation.validation_message import (
@@ -92,6 +92,38 @@ def is_blank_license_expression(obj: object) -> bool:
     )
 
 
+def _identifier_types(package: spdx3.software_Package) -> set[str]:
+    """
+    Get the types of identifier a package has a value for.
+
+    Read from SPDX 3.0.1 Core/Vocabularies/ExternalIdentifierType
+    (``externalIdentifier``), Software/Classes/ContentIdentifier
+    (``software_contentIdentifier``) and Software/Properties/packageUrl.
+    """
+    # Type values are IRIs; the last segment is the vocabulary entry name
+    found = [
+        (str(ext_id.externalIdentifierType), ext_id.identifier)
+        for ext_id in package.externalIdentifier
+        if isinstance(ext_id, spdx3.ExternalIdentifier)
+    ] + [
+        (
+            str(content_id.software_contentIdentifierType),
+            content_id.software_contentIdentifierValue,
+        )
+        for content_id in package.software_contentIdentifier
+        if isinstance(content_id, spdx3.software_ContentIdentifier)
+    ]
+    found += [
+        ("packageUrl", package.software_packageUrl),
+        ("spdxid", package.spdxId),
+    ]
+    return {
+        "purl" if (name := iri.rsplit("/", 1)[-1]) == "packageUrl" else name
+        for iri, value in found
+        if not _is_blank(value)
+    }
+
+
 class Spdx3Adapter(SbomAdapter):
     """Adapter for extracting data from SPDX 3.x documents."""
 
@@ -167,23 +199,32 @@ class Spdx3Adapter(SbomAdapter):
         ]
 
     def get_components_without_identifiers(
-        self, reachable_ids: set[str]
+        self, reachable_ids: set[str], id_types: frozenset[str] | None = None
     ) -> list[tuple[str, str]]:
         """
         Note that SPDX 3 requires identifiers for all elements,
-        so this should not happen in a valid SPDX 3 document.
+        so without ``id_types`` this should not find anything in a valid
+        SPDX 3 document.
         The spdx-python-model JSON deserializer will raise a ValueError
         if any element is missing an identifier.
         """
+        packages = iter_objects_with_property(
+            self.object_set,
+            spdx3.software_Package,
+            "spdxId",
+            reachable_ids=None if id_types is None else reachable_ids,
+        )
         return [
             (name or "", spdx_id or "")
-            for name, spdx_id, _ in iter_objects_with_property(
-                self.object_set,
-                spdx3.software_Package,
-                "spdxId",
-                reachable_ids=None,
+            for name, spdx_id, _ in packages
+            if (
+                _is_blank(spdx_id)
+                if id_types is None
+                else not id_types
+                & _identifier_types(
+                    cast("spdx3.software_Package", self.object_set.find_by_id(spdx_id))
+                )
             )
-            if _is_blank(spdx_id)
         ]
 
     def _is_blank_license(self, ref: str) -> bool:

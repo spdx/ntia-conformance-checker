@@ -129,6 +129,8 @@ options:
                         SBOM specification of the input file; see below for details [default: spdx2]
   -c, --comply {bsi,fsct3-min,ntia}
                         Compliance standards to check against; see below for details [default: ntia]
+  --component-id-types TYPES
+                        Comma-separated identifier types that count as a component ID, for ntia and fsct3-min: spdxid, purl, cpe22, cpe23, swid, swhid, gitoid, or common (all but spdxid) [default: spdxid]
   -k, --skip-validation
                         Skip validation
   -r, --output TYPE     Report output type; see below for details [default: print]
@@ -181,6 +183,21 @@ To analyze an SPDX 3 JSON file, run:
 ```bash
 sbomcheck sbom.json --sbom-spec spdx3
 ```
+
+### Component identifiers
+
+By default, `ntia` and `fsct3-min` accept the SPDX ID as a component ID.
+To require a software identifier instead, list the accepted types; a
+component needs at least one of them:
+
+```bash
+sbomcheck sbom.json --component-id-types purl,cpe23
+sbomcheck sbom.json --component-id-types common
+```
+
+`common` means `purl`, `cpe22`, `cpe23`, `swid`, `swhid` or `gitoid`. Only
+presence is checked, not whether the value is well formed. As a library, pass
+`component_id_types=["common"]` to `SbomChecker`.
 
 Use `-h` for help:
 

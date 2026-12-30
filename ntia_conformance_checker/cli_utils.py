@@ -22,7 +22,10 @@ import rfc8785
 from spdx_tools.spdx.parser.error import SPDXParsingError
 from spdx_tools.spdx.parser.parse_anything import parse_file as parse_spdx2_file
 
+from .base_checker import parse_component_id_types
 from .constants import (
+    COMMON_COMPONENT_ID_TYPES,
+    COMPONENT_ID_TYPES,
     DEFAULT_COMPLIANCE_STANDARD,
     DEFAULT_SBOM_SPEC,
     SUPPORTED_COMPLIANCE_STANDARDS,
@@ -46,6 +49,14 @@ _OUTPUT_CHOICES = {
 # Undocumented alias for backward compatibility. Not in _OUTPUT_CHOICES
 # because "quiet" is the log-verbosity flag (-q/--quiet).
 _OUTPUT_ALIASES = {"quiet": "none"}
+
+
+def _component_id_types(value: str) -> frozenset[str]:
+    """Parse the value of ``--component-id-types``."""
+    try:
+        return parse_component_id_types(value.split(","))
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(str(exc)) from exc
 
 
 def get_parsed_args() -> argparse.Namespace:
@@ -112,6 +123,17 @@ def get_parsed_args() -> argparse.Namespace:
         help=argparse.SUPPRESS,  # hide from help
     )
     parser.add_argument(
+        "--component-id-types",
+        metavar="TYPES",
+        type=_component_id_types,
+        help=(
+            "Comma-separated identifier types that count as a component ID, "
+            "for ntia and fsct3-min: "
+            f"{', '.join(COMPONENT_ID_TYPES)}, or {COMMON_COMPONENT_ID_TYPES} "
+            "(all but spdxid) [default: spdxid]"
+        ),
+    )
+    parser.add_argument(
         "-k",
         "--skip-validation",
         action="store_true",
@@ -176,6 +198,9 @@ def get_parsed_args() -> argparse.Namespace:
 
     if getattr(args, "file_opt", None):
         args.file = args.file_opt
+
+    if args.component_id_types and args.comply == "bsi":
+        parser.error("argument --component-id-types: not supported with -c bsi")
 
     if not args.file:
         if args.version:

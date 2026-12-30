@@ -52,6 +52,7 @@ def main() -> None:
         validate=not args.skip_validation,
         compliance=args.comply,
         sbom_spec=detected_sbom_spec,
+        component_id_types=args.component_id_types,
     )
 
     logging.debug("Parsing: %s", "OK" if not sbom.parsing_errors else "Failed")

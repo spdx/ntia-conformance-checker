@@ -40,7 +40,7 @@ class NullAdapter(SbomAdapter):
         return []
 
     def get_components_without_identifiers(
-        self, reachable_ids: set[str]
+        self, reachable_ids: set[str], id_types: frozenset[str] | None = None
     ) -> list[tuple[str, str]]:
         return []
 

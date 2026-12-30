@@ -6,12 +6,15 @@
 
 from __future__ import annotations
 
-from typing import Any, final
+from typing import TYPE_CHECKING, Any, final
 
 from ntia_conformance_checker.bsi_checker import BSIChecker
 
 from .base_checker import BaseChecker
 from .constants import SUPPORTED_SBOM_SPECS
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
 
 
 @final
@@ -46,6 +49,7 @@ class SbomChecker(BaseChecker):
         validate: bool = True,
         compliance: str = "ntia",
         sbom_spec: str = "spdx2",
+        component_id_types: Iterable[str] | None = None,
     ) -> Any:
         """
         Returns an instance of a specific compliance checker.
@@ -55,6 +59,9 @@ class SbomChecker(BaseChecker):
             validate (bool): Whether to validate the file.
             compliance (str): The compliance standard to be used. Defaults to "ntia".
             sbom_spec (str): The SBOM specification to be used. Defaults to "spdx2".
+            component_id_types (Iterable[str] | None): Identifier types accepted
+                as a component ID, for "ntia" and "fsct3-min". A component needs
+                at least one. If ``None`` (default), the SPDX ID is required.
 
         Returns:
             BaseChecker: An instance of a specific compliance checker.
@@ -66,15 +73,27 @@ class SbomChecker(BaseChecker):
             # pylint: disable=import-outside-toplevel
             from .ntia_checker import NTIAChecker
 
-            return NTIAChecker(file, validate, sbom_spec=sbom_spec)
+            return NTIAChecker(
+                file,
+                validate,
+                sbom_spec=sbom_spec,
+                component_id_types=component_id_types,
+            )
 
         if compliance.startswith("fsct3"):
             # pylint: disable=import-outside-toplevel
             from .fsct_checker import FSCT3Checker
 
-            return FSCT3Checker(file, validate, sbom_spec=sbom_spec)
+            return FSCT3Checker(
+                file,
+                validate,
+                sbom_spec=sbom_spec,
+                component_id_types=component_id_types,
+            )
 
         if compliance == "bsi":
+            if component_id_types is not None:
+                raise ValueError("component_id_types is not supported for bsi")
             return BSIChecker(file, validate, sbom_spec=sbom_spec)
 
         raise ValueError(f"Unknown compliance standard: {compliance}")
