@@ -17,7 +17,12 @@ from spdx_tools.spdx.parser.error import SPDXParsingError
 from spdx_tools.spdx.validation.document_validator import validate_full_spdx_document
 
 from .adapters import NullAdapter, SbomAdapter, Spdx2Adapter, Spdx3Adapter
-from .constants import DEFAULT_SBOM_SPEC
+from .constants import (
+    COMMON_COMPONENT_ID_TYPES,
+    COMPONENT_ID_TYPES,
+    DEFAULT_SBOM_SPEC,
+    SOFTWARE_ID_TYPES,
+)
 from .graph_utils import analyze_graph
 from .report import (
     ReportContext,
@@ -31,11 +36,42 @@ from .spdx3_utils import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Sized
+    from collections.abc import Iterable, Sized
 
     from spdx_python_model.bindings import v3_0_1 as spdx3
     from spdx_tools.spdx.model.document import Document
     from spdx_tools.spdx.validation.validation_message import ValidationMessage
+
+
+def parse_component_id_types(values: Iterable[str]) -> frozenset[str]:
+    """
+    Validate identifier type names and expand the ``common`` shorthand.
+
+    Args:
+        values: Names from ``COMPONENT_ID_TYPES``, or ``common``. Case and
+            surrounding spaces are ignored.
+
+    Returns:
+        frozenset[str]: The accepted identifier types.
+
+    Raises:
+        ValueError: A name is unknown, or no name is given.
+    """
+    types: set[str] = set()
+    for value in values:
+        name = value.strip().lower()
+        if name == COMMON_COMPONENT_ID_TYPES:
+            types.update(SOFTWARE_ID_TYPES)
+        elif name in COMPONENT_ID_TYPES:
+            types.add(name)
+        else:
+            choices = ", ".join((*COMPONENT_ID_TYPES, COMMON_COMPONENT_ID_TYPES))
+            raise ValueError(
+                f"Unknown component ID type: {value!r} (choose from {choices})"
+            )
+    if not types:
+        raise ValueError("No component ID type given")
+    return frozenset(types)
 
 
 # pylint: disable=too-many-instance-attributes,too-many-public-methods
@@ -160,6 +196,7 @@ class BaseChecker(ABC):
         validate: bool = True,
         compliance: str = "",
         sbom_spec: str = DEFAULT_SBOM_SPEC,
+        component_id_types: Iterable[str] | None = None,
     ) -> None:
         """
         Initialize the BaseChecker.
@@ -169,10 +206,18 @@ class BaseChecker(ABC):
             validate (bool): Whether to validate the file.
             compliance (str): The compliance standard to be used.
             sbom_spec (str): The SBOM specification to be used.
+            component_id_types (Iterable[str] | None): Identifier types accepted
+                as a component ID; see ``parse_component_id_types``. A component
+                needs at least one. If ``None``, the SPDX ID is required.
         """
         self.compliance_standard = compliance
         self.sbom_spec = sbom_spec
         # self.file_format = ""
+        self.component_id_types = (
+            None
+            if component_id_types is None
+            else parse_component_id_types(component_id_types)
+        )
 
         self.file = file
 
@@ -367,7 +412,9 @@ class BaseChecker(ABC):
 
     def get_components_without_identifiers(self) -> list[tuple[str, str]]:
         """
-        Retrieve components missing unique identifiers (SPDX IDs).
+        Retrieve components missing unique identifiers.
+
+        SPDX IDs are required, unless ``component_id_types`` says otherwise.
 
         Returns:
             list[tuple[str, str]]: A list of tuples of the form
@@ -375,7 +422,7 @@ class BaseChecker(ABC):
             preferred value (name or SPDX ID) as needed.
         """
         return self.adapter.get_components_without_identifiers(
-            self.reachable_component_ids
+            self.reachable_component_ids, self.component_id_types
         )
 
     def get_components_without_names(self) -> list[tuple[str, str]]:

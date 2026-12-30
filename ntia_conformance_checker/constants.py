@@ -224,3 +224,19 @@ SUPPORTED_SPDX2_VERSION_STRINGS = {
 SUPPORTED_SPDX3_VERSION_STRINGS = {
     f"{maj}.{min}" for (maj, min) in SUPPORTED_SPDX_VERSIONS if maj == 3
 }  # e.g. "3.0"
+
+# Identifier types that can be required as a "Component ID" (--component-id-types).
+# "spdxid" is SPDXID (SPDX 2) or spdxId (SPDX 3); the others are software
+# identifiers, the kind CISA 2026 Minimum Elements, Data Fields > Component
+# Data > "Component Identifiers" asks for.
+SOFTWARE_ID_TYPES: tuple[str, ...] = (
+    "purl",
+    "cpe22",
+    "cpe23",
+    "swid",
+    "swhid",
+    "gitoid",
+)
+COMPONENT_ID_TYPES: tuple[str, ...] = ("spdxid", *SOFTWARE_ID_TYPES)
+# Shorthand for every type in SOFTWARE_ID_TYPES
+COMMON_COMPONENT_ID_TYPES = "common"

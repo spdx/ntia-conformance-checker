@@ -95,10 +95,16 @@ class SbomAdapter(ABC):
 
     @abstractmethod
     def get_components_without_identifiers(
-        self, reachable_ids: set[str]
+        self, reachable_ids: set[str], id_types: frozenset[str] | None = None
     ) -> list[tuple[str, str]]:
         """
-        Retrieve components missing unique identifiers (SPDX IDs).
+        Retrieve components missing an identifier.
+
+        Args:
+            reachable_ids: IDs of the components in scope.
+            id_types: Accepted identifier types, from ``COMPONENT_ID_TYPES``;
+                a component needs at least one of them. If ``None``, the
+                SPDX ID is required.
 
         Returns:
             list[tuple[str, str]]: A list of tuples of the form

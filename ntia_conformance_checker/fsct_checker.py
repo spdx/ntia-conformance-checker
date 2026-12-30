@@ -6,7 +6,12 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from .base_checker import BaseChecker
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
 
 
 class FSCT3Checker(BaseChecker):
@@ -40,6 +45,7 @@ class FSCT3Checker(BaseChecker):
         validate: bool = True,
         compliance: str = "fsct3-min",
         sbom_spec: str = "spdx2",
+        component_id_types: Iterable[str] | None = None,
     ) -> None:
         """
         Initialize the FSCTv3 checker.
@@ -49,9 +55,15 @@ class FSCT3Checker(BaseChecker):
             validate (bool): Whether to validate the file.
             compliance (str): The compliance standard to be used.
             sbom_spec (str): The SBOM specification to be used.
+            component_id_types (Iterable[str] | None): Identifier types accepted
+                as a component ID. If ``None``, the SPDX ID is required.
         """
         super().__init__(
-            file=file, validate=validate, compliance=compliance, sbom_spec=sbom_spec
+            file=file,
+            validate=validate,
+            compliance=compliance,
+            sbom_spec=sbom_spec,
+            component_id_types=component_id_types,
         )
 
         if compliance not in {"fsct3-min"}:

@@ -5,10 +5,21 @@
 """SPDX 2.x specific data extraction adapter."""
 
 from spdx_tools.spdx.model.document import Document
+from spdx_tools.spdx.model.package import Package
 from spdx_tools.spdx.model.spdx_no_assertion import SpdxNoAssertion
 from spdx_tools.spdx.validation.validation_message import ValidationMessage
 
 from .adapter_interface import SbomAdapter, is_blank_string
+
+# SPDX 2.3.1 Annex F "External repository identifiers": referenceType values
+_REFERENCE_TYPES: dict[str, str] = {
+    "purl": "purl",
+    "cpe22Type": "cpe22",
+    "cpe23Type": "cpe23",
+    "swid": "swid",
+    "swh": "swhid",
+    "gitoid": "gitoid",
+}
 
 
 def _is_blank(value: object, noassertion: bool = False) -> bool:
@@ -29,6 +40,22 @@ def _is_blank(value: object, noassertion: bool = False) -> bool:
     if value is None or isinstance(value, SpdxNoAssertion):
         return True
     return is_blank_string(value, noassertion)
+
+
+def _identifier_types(package: Package) -> set[str]:
+    """
+    Get the types of identifier a package has a value for.
+
+    External references are SPDX 2.3.1 §7.21 "External reference field".
+    """
+    types = {
+        _REFERENCE_TYPES[ref.reference_type]
+        for ref in package.external_references
+        if ref.reference_type in _REFERENCE_TYPES and not _is_blank(ref.locator)
+    }
+    if not _is_blank(package.spdx_id):
+        types.add("spdxid")
+    return types
 
 
 class Spdx2Adapter(SbomAdapter):
@@ -96,12 +123,20 @@ class Spdx2Adapter(SbomAdapter):
         ]
 
     def get_components_without_identifiers(
-        self, reachable_ids: set[str]
+        self, reachable_ids: set[str], id_types: frozenset[str] | None = None
     ) -> list[tuple[str, str]]:
+        packages: list[Package] = getattr(self.doc, "packages", [])
+        if id_types is None:
+            return [
+                (package.name or "", package.spdx_id or "")
+                for package in packages
+                if _is_blank(package.spdx_id)
+            ]
         return [
             (package.name or "", package.spdx_id or "")
-            for package in getattr(self.doc, "packages", [])
-            if _is_blank(package.spdx_id)
+            for package in packages
+            if package.spdx_id in reachable_ids
+            and not id_types & _identifier_types(package)
         ]
 
     def get_components_without_concluded_licenses(

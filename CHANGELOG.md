@@ -15,6 +15,13 @@ and this project adheres to [Semantic Versioning][semver].
 
 ## [Unreleased]
 
+### Added
+
+- `--component-id-types` (library: `component_id_types`) chooses which
+  identifier types count as a component ID for `ntia` and `fsct3-min`, such as
+  `purl,cpe23` or `common` (any software identifier). The default is unchanged:
+  the SPDX ID ([#537])
+
 ### Changed
 
 - "Dependency relationships provided?" counts `hasOptionalComponent` (SPDX 2
@@ -56,6 +63,7 @@ and this project adheres to [Semantic Versioning][semver].
 [#505]: https://github.com/spdx/ntia-conformance-checker/pull/505
 [#506]: https://github.com/spdx/ntia-conformance-checker/pull/506
 [#507]: https://github.com/spdx/ntia-conformance-checker/pull/507
+[#537]: https://github.com/spdx/ntia-conformance-checker/pull/537
 [#509]: https://github.com/spdx/ntia-conformance-checker/pull/509
 [#515]: https://github.com/spdx/ntia-conformance-checker/pull/515
 [#517]: https://github.com/spdx/ntia-conformance-checker/issues/517
